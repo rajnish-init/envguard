@@ -1,0 +1,13 @@
+{
+  "name": "envguard",
+  "version": "0.1.0",
+  "description": "Catch API keys and .env files before they reach git, and find the ones already in your history.",
+  "type": "module",
+  "bin": { "envguard": "bin/envguard.js" },
+  "scripts": {
+    "test": "node --test test/"
+  },
+  "engines": { "node": ">=20" },
+  "keywords": ["secrets", "git", "pre-commit", "security", "dotenv", "api-keys"],
+  "license": "MIT"
+}

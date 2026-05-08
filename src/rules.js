@@ -1,0 +1,86 @@
+// Each rule: id, description, regex (global), and optional `group` for the secret part.
+export const RULES = [
+  { id: 'aws-access-key', description: 'AWS access key ID', regex: /\b((?:AKIA|ASIA)[0-9A-Z]{16})\b/g },
+  { id: 'github-token', description: 'GitHub token', regex: /\b((?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,})\b/g },
+  { id: 'github-pat', description: 'GitHub fine-grained token', regex: /\b(github_pat_[A-Za-z0-9_]{60,})\b/g },
+  { id: 'anthropic-key', description: 'Anthropic API key', regex: /\b(sk-ant-[A-Za-z0-9_-]{20,})/g },
+  { id: 'openai-key', description: 'OpenAI API key', regex: /\b(sk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,})/g, exclude: /^sk-ant-/ },
+  { id: 'stripe-live-key', description: 'Stripe live secret key', regex: /\b((?:sk|rk)_live_[A-Za-z0-9]{20,})\b/g },
+  { id: 'slack-token', description: 'Slack token', regex: /\b(xox[abprs]-[A-Za-z0-9-]{10,})\b/g },
+  { id: 'google-api-key', description: 'Google API key', regex: /\b(AIza[0-9A-Za-z_-]{35})\b/g },
+  { id: 'private-key', description: 'Private key block', regex: /(-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY(?: BLOCK)?-----)/g },
+  {
+    id: 'generic-secret',
+    description: 'Hardcoded secret assignment',
+    // SECRET_KEY = "..." / password: '...' / "apiKey": "..."
+    regex: /\b[\w.-]*(?:secret|passwd|password|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)[\w.-]*["']?\s*[:=]\s*["']([^"'\s]{12,})["']/gi,
+    minEntropy: 3.2,
+  },
+];
+
+// Files whose name alone is a red flag when committed.
+export const RISKY_FILES = [
+  { re: /(^|\/)\.env(\.[\w-]+)?$/, allow: /\.(example|sample|template|dist|defaults)$/, why: '.env file' },
+  { re: /(^|\/)id_(rsa|dsa|ecdsa|ed25519)$/, why: 'SSH private key' },
+  { re: /\.(pem|p12|pfx|keystore|jks)$/, why: 'key/certificate store' },
+  { re: /(^|\/)credentials\.json$/, why: 'credentials file' },
+  { re: /(^|\/)\.npmrc$/, why: '.npmrc (may contain auth token)', contentOnly: true },
+];
+
+const PLACEHOLDER = /^(x+|\*+|<.*>|\$\{.*\}|your[_-]?.*|changeme|example.*|placeholder|dummy|test|redacted|xxx.*|\.\.\.)$/i;
+
+export function shannonEntropy(s) {
+  const freq = {};
+  for (const ch of s) freq[ch] = (freq[ch] || 0) + 1;
+  let h = 0;
+  for (const n of Object.values(freq)) {
+    const p = n / s.length;
+    h -= p * Math.log2(p);
+  }
+  return h;
+}
+
+export function redact(secret) {
+  if (secret.length <= 8) return '*'.repeat(secret.length);
+  return secret.slice(0, 4) + '*'.repeat(Math.min(12, secret.length - 6)) + secret.slice(-2);
+}
+
+/** Scan one line of text. Returns [{ rule, description, secret, column }] */
+export function scanLine(line) {
+  if (/envguard:allow/.test(line)) return [];
+  const hits = [];
+  for (const rule of RULES) {
+    rule.regex.lastIndex = 0;
+    let m;
+    while ((m = rule.regex.exec(line))) {
+      const secret = m[1];
+      if (rule.exclude?.test(secret)) continue;
+      if (PLACEHOLDER.test(secret)) continue;
+      if (rule.minEntropy && shannonEntropy(secret) < rule.minEntropy) continue;
+      // Skip values that are clearly references, not literals
+      if (rule.id === 'generic-secret' && /^(process\.env|os\.environ|env\(|\$)/.test(secret)) continue;
+      hits.push({ rule: rule.id, description: rule.description, secret, column: m.index + 1 });
+    }
+  }
+  // A specific rule beats generic-secret on the same value
+  const specific = new Set(hits.filter((h) => h.rule !== 'generic-secret').map((h) => h.secret));
+  return hits.filter((h) => h.rule !== 'generic-secret' || ![...specific].some((s) => h.secret.includes(s)));
+}
+
+export function scanText(text, file) {
+  const findings = [];
+  const lines = text.split(/\r?\n/);
+  lines.forEach((line, i) => {
+    if (line.length > 5000) return; // minified bundles
+    for (const h of scanLine(line)) findings.push({ file, line: i + 1, ...h });
+  });
+  return findings;
+}
+
+export function riskyFile(path) {
+  for (const r of RISKY_FILES) {
+    if (r.contentOnly) continue;
+    if (r.re.test(path) && !(r.allow && r.allow.test(path))) return r.why;
+  }
+  return null;
+}
