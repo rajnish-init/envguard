@@ -1,0 +1,178 @@
+import { execFileSync } from 'node:child_process';
+import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { scanText, riskyFile } from './rules.js';
+
+const MAX_BYTES = 1_000_000;
+const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.next', 'vendor', '__pycache__', '.venv']);
+const BINARY_EXT = /\.(png|jpe?g|gif|webp|ico|pdf|zip|gz|tgz|woff2?|ttf|eot|mp[34]|mov|lock|wasm|so|dylib|exe)$/i;
+
+function git(cwd, args, opts = {}) {
+  return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, ...opts });
+}
+
+export function isGitRepo(cwd) {
+  try {
+    return git(cwd, ['rev-parse', '--is-inside-work-tree'], { stdio: ['ignore', 'pipe', 'ignore'] }).trim() === 'true';
+  } catch {
+    return false;
+  }
+}
+
+function looksBinary(text) {
+  return text.slice(0, 8000).includes('\u0000');
+}
+
+/** Load .envguardignore: one glob-ish pattern per line (* and ** supported). */
+export function loadIgnore(root) {
+  const f = join(root, '.envguardignore');
+  if (!existsSync(f)) return () => false;
+  const pats = readFileSync(f, 'utf8')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'))
+    .map(globToRegex);
+  return (path) => pats.some((re) => re.test(path));
+}
+
+export function globToRegex(glob) {
+  let re = '';
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i];
+    if (c === '*' && glob[i + 1] === '*') {
+      re += '.*';
+      i++;
+      if (glob[i + 1] === '/') i++;
+    } else if (c === '*') re += '[^/]*';
+    else if (c === '?') re += '[^/]';
+    else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+  }
+  return new RegExp(`(^|/)${re}$`);
+}
+
+function scanContent(path, text, ignored) {
+  if (ignored(path)) return [];
+  const out = [];
+  const why = riskyFile(path);
+  if (why) out.push({ file: path, line: 0, rule: 'risky-file', description: `${why} should not be committed`, secret: '' });
+  if (text && !looksBinary(text)) out.push(...scanText(text, path));
+  return out;
+}
+
+/** Scan files in the working tree. In a git repo only tracked + untracked-not-ignored files. */
+export function scanWorkingTree(root) {
+  const ignored = loadIgnore(root);
+  let files;
+  if (isGitRepo(root)) {
+    files = git(root, ['ls-files', '-co', '--exclude-standard', '-z']).split('\0').filter(Boolean);
+  } else {
+    files = walk(root).map((f) => relative(root, f));
+  }
+  const findings = [];
+  for (const f of files) {
+    if (BINARY_EXT.test(f)) continue;
+    const abs = join(root, f);
+    if (!existsSync(abs)) continue;
+    const st = statSync(abs);
+    if (!st.isFile() || st.size > MAX_BYTES) continue;
+    findings.push(...scanContent(f, readFileSync(abs, 'utf8'), ignored));
+  }
+  return findings;
+}
+
+/** Scan what is staged right now (what the next commit will contain). */
+export function scanStaged(root) {
+  const ignored = loadIgnore(root);
+  const files = git(root, ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z']).split('\0').filter(Boolean);
+  const findings = [];
+  for (const f of files) {
+    if (BINARY_EXT.test(f)) continue;
+    let text = '';
+    try {
+      text = git(root, ['show', `:${f}`]);
+    } catch {
+      continue;
+    }
+    if (text.length > MAX_BYTES) continue;
+    findings.push(...scanContent(f, text, ignored));
+  }
+  return findings;
+}
+
+/**
+ * Scan every line ever added in any commit on any branch.
+ * Reports the commit that introduced each secret, so you know what to rotate.
+ */
+export function scanHistory(root) {
+  const ignored = loadIgnore(root);
+  const log = git(root, ['log', '--all', '-p', '--no-color', '--no-ext-diff', '-U0', '--format=__COMMIT__ %H %ad %an', '--date=short']);
+  const findings = [];
+  const seen = new Set();
+  let commit = null;
+  let file = null;
+  let lineNo = 0;
+  for (const raw of log.split('\n')) {
+    if (raw.startsWith('__COMMIT__ ')) {
+      const [, sha, date, ...author] = raw.split(' ');
+      commit = { sha, date, author: author.join(' ') };
+      file = null;
+      continue;
+    }
+    if (raw.startsWith('+++ ')) {
+      file = raw.startsWith('+++ b/') ? raw.slice(6) : null;
+      if (file && !ignored(file)) {
+        const why = riskyFile(file);
+        const key = `risky:${file}`;
+        if (why && !seen.has(key)) {
+          seen.add(key);
+          findings.push({ file, line: 0, rule: 'risky-file', description: `${why} was committed`, secret: '', commit });
+        }
+      }
+      continue;
+    }
+    if (raw.startsWith('@@')) {
+      const m = /\+(\d+)/.exec(raw);
+      lineNo = m ? Number(m[1]) : 0;
+      continue;
+    }
+    if (!file || ignored(file)) continue;
+    if (raw.startsWith('+') && !raw.startsWith('+++')) {
+      for (const f of scanText(raw.slice(1), file)) {
+        const key = `${f.rule}:${f.secret}`;
+        // git log is newest-first, so keep overwriting to end at the oldest commit that added it
+        if (seen.has(key)) {
+          const prev = findings.find((x) => `${x.rule}:${x.secret}` === key);
+          Object.assign(prev, { file, line: lineNo, commit });
+        } else {
+          seen.add(key);
+          findings.push({ ...f, line: lineNo, commit });
+        }
+      }
+      lineNo++;
+    }
+  }
+  return findings;
+}
+
+function walk(dir, out = []) {
+  for (const ent of readdirSync(dir, { withFileTypes: true })) {
+    if (SKIP_DIRS.has(ent.name)) continue;
+    const p = join(dir, ent.name);
+    if (ent.isDirectory()) walk(p, out);
+    else if (ent.isFile()) out.push(p);
+  }
+  return out;
+}
+
+export function hooksDir(root) {
+  const d = git(root, ['rev-parse', '--git-path', 'hooks']).trim();
+  return d.startsWith('/') ? d : join(root, d);
+}
+
+export function hookScript(nodePath, binPath) {
+  return `#!/bin/sh
+# installed by envguard: blocks commits that contain secrets.
+# Bypass once (if you are sure) with: git commit --no-verify
+exec "${nodePath}" "${binPath}" staged
+`;
+}
