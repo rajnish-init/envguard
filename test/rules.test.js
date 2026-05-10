@@ -1,0 +1,56 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { scanLine, riskyFile, redact, shannonEntropy } from '../src/rules.js';
+import { FAKE } from './fixtures.js';
+
+const rulesFor = (line) => scanLine(line).map((h) => h.rule);
+
+test('detects provider keys', () => {
+  assert.deepEqual(rulesFor(`aws_key = ${FAKE.aws}`), ['aws-access-key']);
+  assert.deepEqual(rulesFor(`token: ${FAKE.github}`), ['github-token']);
+  assert.deepEqual(rulesFor(`const k = "${FAKE.openai}"`), ['openai-key']);
+  assert.deepEqual(rulesFor(`ANTHROPIC_API_KEY=${FAKE.anthropic}`), ['anthropic-key']);
+  assert.deepEqual(rulesFor(`stripe(${FAKE.stripe})`), ['stripe-live-key']);
+  assert.deepEqual(rulesFor(`key=${FAKE.google}`), ['google-api-key']);
+});
+
+test('anthropic keys are not double-reported as openai keys', () => {
+  assert.ok(!rulesFor(FAKE.anthropic).includes('openai-key'));
+});
+
+test('a specific match suppresses generic-secret on the same value', () => {
+  assert.deepEqual(rulesFor(`api_key = "${FAKE.openai}"`), ['openai-key']);
+});
+
+test('detects private key headers', () => {
+  assert.deepEqual(rulesFor('-----BEGIN ' + 'RSA PRIVATE KEY-----'), ['private-key']);
+});
+
+test('generic-secret requires a random-looking literal', () => {
+  assert.deepEqual(rulesFor('DB_PASSWORD = "h7#Kq9!mZ2xLp4Wv"'), ['generic-secret']);
+  assert.deepEqual(rulesFor('password = "aaaaaaaaaaaaaaaa"'), []); // low entropy
+  assert.deepEqual(rulesFor('api_key = "your-api-key-here"'), []); // placeholder
+  assert.deepEqual(rulesFor('password = process.env.DB_PASSWORD'), []); // not a literal
+});
+
+test('envguard:allow silences a line', () => {
+  assert.deepEqual(rulesFor(`k = "${FAKE.openai}" // envguard:allow`), []);
+});
+
+test('riskyFile flags .env but not .env.example', () => {
+  assert.equal(riskyFile('.env'), '.env file');
+  assert.equal(riskyFile('apps/api/.env.production'), '.env file');
+  assert.equal(riskyFile('.env.example'), null);
+  assert.equal(riskyFile('deploy/id_ed25519'), 'SSH private key');
+  assert.equal(riskyFile('src/environment.ts'), null);
+});
+
+test('redact keeps only the edges', () => {
+  const r = redact(FAKE.openai);
+  assert.ok(r.startsWith('sk-p'));
+  assert.ok(!r.includes('Zx8Kq2'));
+});
+
+test('entropy separates random strings from words', () => {
+  assert.ok(shannonEntropy('h7#Kq9!mZ2xLp4Wv') > shannonEntropy('passwordpassword'));
+});

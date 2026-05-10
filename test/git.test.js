@@ -1,0 +1,82 @@
+import { test, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync, unlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { scanStaged, scanHistory, scanWorkingTree } from '../src/scanner.js';
+import { FAKE } from './fixtures.js';
+
+const BIN = fileURLToPath(new URL('../bin/envguard.js', import.meta.url));
+let dir;
+const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' });
+
+beforeEach(() => {
+  dir = mkdtempSync(join(tmpdir(), 'envguard-'));
+  git('init', '-q', '-b', 'main');
+  git('config', 'user.email', 'test@example.com');
+  git('config', 'user.name', 'Test');
+  git('config', 'commit.gpgsign', 'false');
+  writeFileSync(join(dir, 'README.md'), '# hello\n');
+  git('add', '.');
+  git('commit', '-q', '-m', 'init');
+});
+
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+test('scanStaged finds secrets only in staged content', () => {
+  writeFileSync(join(dir, 'config.js'), `export const key = "${FAKE.openai}";\n`);
+  assert.equal(scanStaged(dir).length, 0);
+  git('add', 'config.js');
+  const f = scanStaged(dir);
+  assert.equal(f.length, 1);
+  assert.equal(f[0].file, 'config.js');
+  assert.equal(f[0].line, 1);
+});
+
+test('scanStaged flags a staged .env file by name', () => {
+  writeFileSync(join(dir, '.env'), 'DEBUG=true\n');
+  git('add', '.env');
+  assert.deepEqual(scanStaged(dir).map((f) => f.rule), ['risky-file']);
+});
+
+test('scanHistory finds a secret that was committed and later deleted', () => {
+  writeFileSync(join(dir, '.env'), `AWS_ACCESS_KEY_ID=${FAKE.aws}\n`);
+  git('add', '.env');
+  git('commit', '-q', '-m', 'oops');
+  const sha = git('rev-parse', 'HEAD').trim();
+  unlinkSync(join(dir, '.env'));
+  git('add', '-A');
+  git('commit', '-q', '-m', 'remove env');
+
+  assert.equal(scanWorkingTree(dir).length, 0, 'working tree is clean now');
+  const f = scanHistory(dir);
+  const aws = f.find((x) => x.rule === 'aws-access-key');
+  assert.ok(aws, 'still in history');
+  assert.equal(aws.commit.sha, sha);
+  assert.ok(f.some((x) => x.rule === 'risky-file' && x.file === '.env'));
+});
+
+test('.envguardignore excludes paths', () => {
+  writeFileSync(join(dir, '.envguardignore'), 'fixtures/**\n');
+  execFileSync('mkdir', ['-p', join(dir, 'fixtures/deep')]);
+  writeFileSync(join(dir, 'fixtures/deep/keys.txt'), `${FAKE.github}\n`);
+  assert.equal(scanWorkingTree(dir).length, 0);
+});
+
+test('installed pre-commit hook blocks a commit with a secret', () => {
+  const install = spawnSync(process.execPath, [BIN, 'install'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(install.status, 0, install.stderr);
+
+  writeFileSync(join(dir, 'app.py'), `STRIPE = "${FAKE.stripe}"\n`);
+  git('add', 'app.py');
+  const blocked = spawnSync('git', ['commit', '-m', 'add stripe'], { cwd: dir, encoding: 'utf8' });
+  assert.notEqual(blocked.status, 0);
+  assert.match(blocked.stdout + blocked.stderr, /Stripe live secret key/);
+
+  writeFileSync(join(dir, 'app.py'), 'import os\nSTRIPE = os.environ["STRIPE_KEY"]\n');
+  git('add', 'app.py');
+  const ok = spawnSync('git', ['commit', '-m', 'use env var'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+});
