@@ -106,8 +106,9 @@ export function scanStaged(root) {
 export function scanHistory(root) {
   const ignored = loadIgnore(root);
   const log = git(root, ['log', '--all', '-p', '--no-color', '--no-ext-diff', '-U0', '--format=__COMMIT__ %H %ad %an', '--date=short']);
-  const findings = [];
-  const seen = new Set();
+  // key -> finding; git log is newest-first, so re-sightings move the finding back
+  // to an older commit until it rests on the one that introduced it
+  const byKey = new Map();
   let commit = null;
   let file = null;
   let lineNo = 0;
@@ -123,13 +124,8 @@ export function scanHistory(root) {
       if (file && !ignored(file)) {
         const why = riskyFile(file);
         const key = `risky:${file}`;
-        if (why && seen.has(key)) {
-          // newest-first again: keep moving back to the commit that first added the file
-          findings.find((x) => x.rule === 'risky-file' && x.file === file).commit = commit;
-        } else if (why) {
-          seen.add(key);
-          findings.push({ file, line: 0, rule: 'risky-file', description: `${why} was committed`, secret: '', commit });
-        }
+        if (why && byKey.has(key)) byKey.get(key).commit = commit;
+        else if (why) byKey.set(key, { file, line: 0, rule: 'risky-file', description: `${why} was committed`, secret: '', commit });
       }
       continue;
     }
@@ -142,19 +138,13 @@ export function scanHistory(root) {
     if (raw.startsWith('+') && !raw.startsWith('+++')) {
       for (const f of scanText(raw.slice(1), file)) {
         const key = `${f.rule}:${f.secret}`;
-        // git log is newest-first, so keep overwriting to end at the oldest commit that added it
-        if (seen.has(key)) {
-          const prev = findings.find((x) => `${x.rule}:${x.secret}` === key);
-          Object.assign(prev, { file, line: lineNo, commit });
-        } else {
-          seen.add(key);
-          findings.push({ ...f, line: lineNo, commit });
-        }
+        if (byKey.has(key)) Object.assign(byKey.get(key), { file, line: lineNo, commit });
+        else byKey.set(key, { ...f, line: lineNo, commit });
       }
       lineNo++;
     }
   }
-  return findings;
+  return [...byKey.values()];
 }
 
 function walk(dir, out = []) {
