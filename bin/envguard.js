@@ -23,14 +23,28 @@ in .envguardignore (globs, one per line).
 Exit code: 0 = clean, 1 = findings, 2 = usage error.
 `;
 
-const { values, positionals } = parseArgs({
-  allowPositionals: true,
-  options: {
-    json: { type: 'boolean' },
-    show: { type: 'boolean' },
-    help: { type: 'boolean', short: 'h' },
-  },
-});
+function fail(msg) {
+  console.error(`envguard: ${msg}`);
+  process.exit(2);
+}
+
+process.on('uncaughtException', (err) => fail(err.message));
+process.on('unhandledRejection', (err) => fail(err?.message ?? String(err)));
+
+let parsed;
+try {
+  parsed = parseArgs({
+    allowPositionals: true,
+    options: {
+      json: { type: 'boolean' },
+      show: { type: 'boolean' },
+      help: { type: 'boolean', short: 'h' },
+    },
+  });
+} catch (err) {
+  fail(`${err.message}\nRun "envguard --help" for usage.`);
+}
+const { values, positionals } = parsed;
 
 const [cmd, dirArg] = positionals;
 const root = resolve(dirArg || '.');
