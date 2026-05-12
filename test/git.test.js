@@ -135,3 +135,12 @@ test('scanWorkingTree does not follow symlinks out of the repo', () => {
     rmSync(outside, { recursive: true, force: true });
   }
 });
+
+test('scanning a subdirectory uses repo-relative paths and the root ignore file', () => {
+  execFileSync('mkdir', ['-p', join(dir, 'app/fixtures'), join(dir, 'app/src')]);
+  writeFileSync(join(dir, '.envguardignore'), 'app/fixtures/**\n');
+  writeFileSync(join(dir, 'app/fixtures/k.txt'), `${FAKE.github}\n`);
+  writeFileSync(join(dir, 'app/src/k.txt'), `${FAKE.github}\n`);
+  writeFileSync(join(dir, 'other.txt'), `${FAKE.github}\n`);
+  assert.deepEqual(scanWorkingTree(join(dir, 'app')).map((f) => f.file), ['app/src/k.txt']);
+});

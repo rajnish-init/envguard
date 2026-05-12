@@ -52,6 +52,10 @@ export function isGitRepo(cwd) {
 // Rules and ignore globs are written with '/', so normalize Windows paths
 export const toPosix = (p) => (sep === '/' ? p : p.split(sep).join('/'));
 
+export function repoRoot(cwd) {
+  return git(cwd, ['rev-parse', '--show-toplevel']).trim();
+}
+
 function looksBinary(text) {
   return text.slice(0, 8000).includes('\u0000');
 }
@@ -93,14 +97,19 @@ function scanContent(path, text, ignored) {
 }
 
 /** Scan files in the working tree. In a git repo only tracked + untracked-not-ignored files. */
-export function scanWorkingTree(root) {
-  const ignored = loadIgnore(root);
+export function scanWorkingTree(dir) {
+  let root = dir;
   let files;
-  if (isGitRepo(root)) {
-    files = git(root, ['ls-files', '-co', '--exclude-standard', '-z']).split('\0').filter(Boolean);
+  if (isGitRepo(dir)) {
+    // Work from the top level so paths and .envguardignore are repo-relative,
+    // even when scanning a subdirectory.
+    root = repoRoot(dir);
+    const sub = git(dir, ['rev-parse', '--show-prefix']).trim() || '.';
+    files = git(root, ['ls-files', '-co', '--exclude-standard', '-z', '--', sub]).split('\0').filter(Boolean);
   } else {
     files = walk(root).map((f) => toPosix(relative(root, f)));
   }
+  const ignored = loadIgnore(root);
   const findings = [];
   for (const f of files) {
     if (BINARY_EXT.test(f)) continue;
@@ -115,7 +124,8 @@ export function scanWorkingTree(root) {
 }
 
 /** Scan what is staged right now (what the next commit will contain). */
-export function scanStaged(root) {
+export function scanStaged(dir) {
+  const root = repoRoot(dir);
   const ignored = loadIgnore(root);
   const files = git(root, ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z']).split('\0').filter(Boolean);
   const findings = [];
@@ -137,7 +147,8 @@ export function scanStaged(root) {
  * Scan every line ever added in any commit on any branch.
  * Reports the commit that introduced each secret, so you know what to rotate.
  */
-export async function scanHistory(root) {
+export async function scanHistory(dir) {
+  const root = repoRoot(dir);
   const ignored = loadIgnore(root);
   const log = gitLines(root, ['log', '--all', '-p', '--no-color', '--no-ext-diff', '-U0', '--format=__COMMIT__ %H %ad %an', '--date=short']);
   // key -> finding; git log is newest-first, so re-sightings move the finding back
