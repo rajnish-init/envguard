@@ -9,6 +9,10 @@ const MAX_BYTES = 1_000_000;
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.next', 'vendor', '__pycache__', '.venv']);
 const BINARY_EXT = /\.(png|jpe?g|gif|webp|ico|pdf|zip|gz|tgz|woff2?|ttf|eot|mp[34]|mov|lock|wasm|so|dylib|exe)$/i;
 
+// Pin the diff format so user config (diff.noprefix, diff.mnemonicPrefix,
+// textconv drivers, color.ui=always) can't change what the parser sees.
+const DIFF_FLAGS = ['-U0', '--no-color', '--no-ext-diff', '--no-textconv', '--src-prefix=a/', '--dst-prefix=b/'];
+
 function git(cwd, args, opts = {}) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, ...opts });
 }
@@ -138,7 +142,7 @@ export function scanStaged(dir) {
     const why = !ignored(file) && riskyFile(file);
     if (why) findings.push({ file, line: 0, rule: 'risky-file', description: `${why} should not be committed`, secret: '' });
   }
-  const diff = git(root, ['diff', '--cached', '-U0', '--no-color', '--no-ext-diff', '--diff-filter=ACMR']);
+  const diff = git(root, ['diff', '--cached', ...DIFF_FLAGS, '--diff-filter=ACMR']);
   const parser = createDiffParser({
     onAdded(file, text, line) {
       if (ignored(file) || BINARY_EXT.test(file)) return;
@@ -156,7 +160,7 @@ export function scanStaged(dir) {
 export async function scanHistory(dir) {
   const root = repoRoot(dir);
   const ignored = loadIgnore(root);
-  const log = gitLines(root, ['log', '--all', '-p', '--no-color', '--no-ext-diff', '-U0', '--format=__COMMIT__ %H %ad %an', '--date=short']);
+  const log = gitLines(root, ['log', '--all', '-p', ...DIFF_FLAGS, '--format=__COMMIT__ %H %ad %an', '--date=short']);
   // key -> finding; git log is newest-first, so re-sightings move the finding back
   // to an older commit until it rests on the one that introduced it
   const byKey = new Map();

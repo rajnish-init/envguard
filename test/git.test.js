@@ -154,3 +154,13 @@ test('scanStaged only checks added lines, not secrets already committed', () => 
   git('add', '.');
   assert.deepEqual(scanStaged(dir).map((f) => [f.rule, f.line]), [['github-token', 3]]);
 });
+
+test('diff parsing ignores diff.noprefix and diff.mnemonicPrefix config', async () => {
+  git('config', 'diff.noprefix', 'true');
+  git('config', 'diff.mnemonicPrefix', 'true');
+  writeFileSync(join(dir, 'app.js'), `k = "${FAKE.github}"\n`);
+  git('add', '.');
+  assert.equal(scanStaged(dir).length, 1);
+  git('commit', '-q', '-m', 'x');
+  assert.equal((await scanHistory(dir)).length, 1);
+});
