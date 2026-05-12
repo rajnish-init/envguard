@@ -1,7 +1,7 @@
 // Fake keys are assembled at runtime so this file never contains a
 // real-looking secret (which would trip GitHub push protection).
 export const FAKE = {
-  aws: 'AKIA' + 'Q3EXAMPLE7KZ2WPX',
+  aws: 'AKIA' + 'Q3HW7NB2R7KZ2WPX',
   github: 'ghp' + '_' + 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8',
   openai: 'sk-' + 'proj-' + 'Zx8Kq2Lm9Np4Rt6Vw1Yb3Cd5Fg7Hj0',
   anthropic: 'sk-' + 'ant-' + 'api03-Qw7Er9Ty2Ui4Op6As8Df1Gh3Jk5',

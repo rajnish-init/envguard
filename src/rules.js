@@ -35,6 +35,10 @@ export const RISKY_FILES = [
   { re: /(^|\/)credentials\.json$/, why: 'credentials file' },
 ];
 
+// Documentation keys (AKIAIOSFODNN7EXAMPLE) and filler. Real keys are random
+// enough that these words never appear in them by chance.
+const STOPWORDS = /example|placeholder|dummy|sample|fake|x{6,}|0{8,}|1234567/i;
+
 const PLACEHOLDER = /^(x+|\*+|<.*>|\$\{.*\}|your[_-]?.*|changeme|example.*|placeholder|dummy|test|redacted|xxx.*|\.\.\.)$/i;
 
 export function shannonEntropy(s) {
@@ -64,7 +68,7 @@ export function scanLine(line, { specificOnly = false } = {}) {
     while ((m = rule.regex.exec(line))) {
       const secret = m[1];
       if (rule.exclude?.test(secret)) continue;
-      if (PLACEHOLDER.test(secret)) continue;
+      if (PLACEHOLDER.test(secret) || STOPWORDS.test(secret)) continue;
       if (rule.minEntropy && shannonEntropy(secret) < rule.minEntropy) continue;
       // Skip values that are clearly references, not literals
       if (rule.id === 'generic-secret' && /^(process\.env|os\.environ|env\(|\$)/.test(secret)) continue;

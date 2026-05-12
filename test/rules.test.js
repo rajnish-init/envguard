@@ -66,3 +66,9 @@ test('very long lines are still checked for provider keys', () => {
   const minified = 'var a=1;'.repeat(1000) + `var k="${FAKE.stripe}";` + 'password="h7#Kq9!mZ2xLp4Wv";';
   assert.deepEqual(scanText(minified, 'app.min.js').map((f) => f.rule), ['stripe-live-key']);
 });
+
+test('documentation example keys are ignored', () => {
+  assert.deepEqual(rulesFor('aws_access_key_id = AKIA' + 'IOSFODNN7EXAMPLE'), []);
+  assert.deepEqual(rulesFor('key: sk_live_' + 'xxxxxxxxxxxxxxxxxxxxxxxx'), []);
+  assert.deepEqual(rulesFor('OPENAI_API_KEY=sk-' + 'proj-your-fake-key-1234567890'), []);
+});
