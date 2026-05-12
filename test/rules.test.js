@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { scanLine, riskyFile, redact, shannonEntropy } from '../src/rules.js';
+import { scanLine, scanText, riskyFile, redact, shannonEntropy } from '../src/rules.js';
 import { FAKE } from './fixtures.js';
 
 const rulesFor = (line) => scanLine(line).map((h) => h.rule);
@@ -60,4 +60,9 @@ test('redact keeps only the edges', () => {
 
 test('entropy separates random strings from words', () => {
   assert.ok(shannonEntropy('h7#Kq9!mZ2xLp4Wv') > shannonEntropy('passwordpassword'));
+});
+
+test('very long lines are still checked for provider keys', () => {
+  const minified = 'var a=1;'.repeat(1000) + `var k="${FAKE.stripe}";` + 'password="h7#Kq9!mZ2xLp4Wv";';
+  assert.deepEqual(scanText(minified, 'app.min.js').map((f) => f.rule), ['stripe-live-key']);
 });

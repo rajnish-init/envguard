@@ -54,10 +54,11 @@ export function redact(secret) {
 }
 
 /** Scan one line of text. Returns [{ rule, description, secret, column }] */
-export function scanLine(line) {
+export function scanLine(line, { specificOnly = false } = {}) {
   if (/envguard:allow/.test(line)) return [];
   const hits = [];
   for (const rule of RULES) {
+    if (specificOnly && rule.generic) continue;
     rule.regex.lastIndex = 0;
     let m;
     while ((m = rule.regex.exec(line))) {
@@ -81,8 +82,10 @@ export function scanText(text, file) {
   const findings = [];
   const lines = text.split(/\r?\n/);
   lines.forEach((line, i) => {
-    if (line.length > 5000) return; // minified bundles
-    for (const h of scanLine(line)) findings.push({ file, line: i + 1, ...h });
+    // Minified bundles and one-line JSON: provider keys are still worth finding,
+    // but generic key=value matching there is mostly noise.
+    const specificOnly = line.length > 5000;
+    for (const h of scanLine(line, { specificOnly })) findings.push({ file, line: i + 1, ...h });
   });
   return findings;
 }
