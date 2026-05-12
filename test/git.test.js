@@ -5,7 +5,8 @@ import { mkdtempSync, rmSync, writeFileSync, unlinkSync, symlinkSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scanStaged, scanHistory, scanWorkingTree, diffPath } from '../src/scanner.js';
+import { scanStaged, scanHistory, scanWorkingTree } from '../src/scanner.js';
+import { diffPath } from '../src/diff.js';
 import { FAKE } from './fixtures.js';
 
 const BIN = fileURLToPath(new URL('../bin/envguard.js', import.meta.url));
