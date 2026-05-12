@@ -24,3 +24,19 @@ test('no command prints help and exits 2', () => {
   assert.equal(r.status, 2);
   assert.match(r.stdout, /Usage:/);
 });
+
+test('text output includes line and column', async () => {
+  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const { FAKE } = await import('./fixtures.js');
+  const dir = mkdtempSync(join(tmpdir(), 'envguard-cli-'));
+  try {
+    writeFileSync(join(dir, 'a.js'), `\nconst k = "${FAKE.github}";\n`);
+    const r = run(['scan', dir]);
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /a\.js:2:12/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

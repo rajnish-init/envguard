@@ -104,7 +104,7 @@ if (!findings.length) {
 
 console.log(c(31, `envguard: ${findings.length} potential secret${findings.length > 1 ? 's' : ''} found\n`));
 for (const f of findings) {
-  const loc = f.line ? `${f.file}:${f.line}` : f.file;
+  const loc = f.line ? `${f.file}:${f.line}${f.column ? `:${f.column}` : ''}` : f.file;
   const secret = f.secret ? `  ${values.show ? f.secret : redact(f.secret)}` : '';
   console.log(`  ${c(33, loc)}  ${f.description}${c(2, secret)}`);
   if (f.commit) console.log(c(2, `      introduced in ${f.commit.sha.slice(0, 10)} on ${f.commit.date} by ${f.commit.author}`));
