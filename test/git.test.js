@@ -80,3 +80,15 @@ test('installed pre-commit hook blocks a commit with a secret', () => {
   const ok = spawnSync('git', ['commit', '-m', 'use env var'], { cwd: dir, encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stdout + ok.stderr);
 });
+
+test('scanHistory attributes a risky file to the commit that first added it', () => {
+  writeFileSync(join(dir, '.env'), 'DEBUG=true\n');
+  git('add', '.env');
+  git('commit', '-q', '-m', 'add env');
+  const first = git('rev-parse', 'HEAD').trim();
+  writeFileSync(join(dir, '.env'), 'DEBUG=false\n');
+  git('commit', '-q', '-am', 'tweak env');
+  const risky = scanHistory(dir).filter((x) => x.rule === 'risky-file');
+  assert.equal(risky.length, 1);
+  assert.equal(risky[0].commit.sha, first);
+});

@@ -123,7 +123,10 @@ export function scanHistory(root) {
       if (file && !ignored(file)) {
         const why = riskyFile(file);
         const key = `risky:${file}`;
-        if (why && !seen.has(key)) {
+        if (why && seen.has(key)) {
+          // newest-first again: keep moving back to the commit that first added the file
+          findings.find((x) => x.rule === 'risky-file' && x.file === file).commit = commit;
+        } else if (why) {
           seen.add(key);
           findings.push({ file, line: 0, rule: 'risky-file', description: `${why} was committed`, secret: '', commit });
         }
