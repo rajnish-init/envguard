@@ -41,7 +41,7 @@ test('scanStaged flags a staged .env file by name', () => {
   assert.deepEqual(scanStaged(dir).map((f) => f.rule), ['risky-file']);
 });
 
-test('scanHistory finds a secret that was committed and later deleted', () => {
+test('scanHistory finds a secret that was committed and later deleted', async () => {
   writeFileSync(join(dir, '.env'), `AWS_ACCESS_KEY_ID=${FAKE.aws}\n`);
   git('add', '.env');
   git('commit', '-q', '-m', 'oops');
@@ -51,7 +51,7 @@ test('scanHistory finds a secret that was committed and later deleted', () => {
   git('commit', '-q', '-m', 'remove env');
 
   assert.equal(scanWorkingTree(dir).length, 0, 'working tree is clean now');
-  const f = scanHistory(dir);
+  const f = await scanHistory(dir);
   const aws = f.find((x) => x.rule === 'aws-access-key');
   assert.ok(aws, 'still in history');
   assert.equal(aws.commit.sha, sha);
@@ -81,23 +81,23 @@ test('installed pre-commit hook blocks a commit with a secret', () => {
   assert.equal(ok.status, 0, ok.stdout + ok.stderr);
 });
 
-test('scanHistory attributes a risky file to the commit that first added it', () => {
+test('scanHistory attributes a risky file to the commit that first added it', async () => {
   writeFileSync(join(dir, '.env'), 'DEBUG=true\n');
   git('add', '.env');
   git('commit', '-q', '-m', 'add env');
   const first = git('rev-parse', 'HEAD').trim();
   writeFileSync(join(dir, '.env'), 'DEBUG=false\n');
   git('commit', '-q', '-am', 'tweak env');
-  const risky = scanHistory(dir).filter((x) => x.rule === 'risky-file');
+  const risky = (await scanHistory(dir)).filter((x) => x.rule === 'risky-file');
   assert.equal(risky.length, 1);
   assert.equal(risky[0].commit.sha, first);
 });
 
-test('scanHistory is not fooled by added lines that look like diff headers', () => {
+test('scanHistory is not fooled by added lines that look like diff headers', async () => {
   writeFileSync(join(dir, 'notes.md'), `++ b/.env\nkey: ${FAKE.github}\n`);
   git('add', 'notes.md');
   git('commit', '-q', '-m', 'notes');
-  const f = scanHistory(dir);
+  const f = await scanHistory(dir);
   assert.deepEqual(f.map((x) => [x.rule, x.file, x.line]), [['github-token', 'notes.md', 2]]);
 });
 
@@ -108,11 +108,19 @@ test('diffPath unquotes C-style paths', () => {
   assert.equal(diffPath('"b/tab\\there"'), 'tab\there');
 });
 
-test('scanHistory handles non-ASCII file names', () => {
+test('scanHistory handles non-ASCII file names', async () => {
   execFileSync('mkdir', ['-p', join(dir, 'configuración')]);
   writeFileSync(join(dir, 'configuración/.env'), `KEY=${FAKE.aws}\n`);
   git('add', '.');
   git('commit', '-q', '-m', 'add');
-  const files = new Set(scanHistory(dir).map((x) => x.file));
+  const files = new Set((await scanHistory(dir)).map((x) => x.file));
   assert.deepEqual([...files], ['configuración/.env']);
+});
+
+test('scanHistory keeps carriage returns inside lines', async () => {
+  writeFileSync(join(dir, 'win.txt'), `a\rb\r\nkey=${FAKE.github}\r\n`);
+  git('add', '.');
+  git('commit', '-q', '-m', 'crlf');
+  const [f] = await scanHistory(dir);
+  assert.equal(f.line, 2);
 });

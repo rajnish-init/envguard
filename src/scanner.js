@@ -1,4 +1,5 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
+import { StringDecoder } from 'node:string_decoder';
 import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { scanText, riskyFile } from './rules.js';
@@ -9,6 +10,35 @@ const BINARY_EXT = /\.(png|jpe?g|gif|webp|ico|pdf|zip|gz|tgz|woff2?|ttf|eot|mp[3
 
 function git(cwd, args, opts = {}) {
   return execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 512 * 1024 * 1024, ...opts });
+}
+
+/**
+ * Stream a git command's stdout line by line, so history scans of large repos
+ * don't have to hold the whole log in memory. Splits on \n only: a lone \r is
+ * file content, not a line break.
+ */
+async function* gitLines(cwd, args) {
+  const child = spawn('git', args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+  let stderr = '';
+  child.stderr.on('data', (d) => (stderr += d));
+  const done = new Promise((res, rej) => {
+    child.on('error', rej);
+    child.on('close', res);
+  });
+  const decoder = new StringDecoder('utf8');
+  let buf = '';
+  for await (const chunk of child.stdout) {
+    buf += decoder.write(chunk);
+    let nl;
+    while ((nl = buf.indexOf('\n')) !== -1) {
+      yield buf.slice(0, nl);
+      buf = buf.slice(nl + 1);
+    }
+  }
+  buf += decoder.end();
+  if (buf) yield buf;
+  const code = await done;
+  if (code !== 0) throw new Error(`git ${args[0]} failed: ${stderr.trim()}`);
 }
 
 export function isGitRepo(cwd) {
@@ -103,9 +133,9 @@ export function scanStaged(root) {
  * Scan every line ever added in any commit on any branch.
  * Reports the commit that introduced each secret, so you know what to rotate.
  */
-export function scanHistory(root) {
+export async function scanHistory(root) {
   const ignored = loadIgnore(root);
-  const log = git(root, ['log', '--all', '-p', '--no-color', '--no-ext-diff', '-U0', '--format=__COMMIT__ %H %ad %an', '--date=short']);
+  const log = gitLines(root, ['log', '--all', '-p', '--no-color', '--no-ext-diff', '-U0', '--format=__COMMIT__ %H %ad %an', '--date=short']);
   // key -> finding; git log is newest-first, so re-sightings move the finding back
   // to an older commit until it rests on the one that introduced it
   const byKey = new Map();
@@ -113,7 +143,7 @@ export function scanHistory(root) {
   let file = null;
   let lineNo = 0;
   let added = 0; // '+' lines still expected in the current hunk
-  for (const raw of log.split('\n')) {
+  for await (const raw of log) {
     if (raw.startsWith('__COMMIT__ ')) {
       const [, sha, date, ...author] = raw.split(' ');
       commit = { sha, date, author: author.join(' ') };

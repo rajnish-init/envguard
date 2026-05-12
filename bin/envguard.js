@@ -56,7 +56,7 @@ else if (cmd === 'staged') {
   findings = scanStaged(root);
 } else if (cmd === 'history') {
   needGit();
-  findings = scanHistory(root);
+  findings = await scanHistory(root);
 } else if (cmd === 'install') {
   needGit();
   const dir = hooksDir(root);
