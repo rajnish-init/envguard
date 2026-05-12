@@ -1,7 +1,7 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync, unlinkSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, unlinkSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -123,4 +123,15 @@ test('scanHistory keeps carriage returns inside lines', async () => {
   git('commit', '-q', '-m', 'crlf');
   const [f] = await scanHistory(dir);
   assert.equal(f.line, 2);
+});
+
+test('scanWorkingTree does not follow symlinks out of the repo', () => {
+  const outside = mkdtempSync(join(tmpdir(), 'envguard-outside-'));
+  try {
+    writeFileSync(join(outside, 'keys.txt'), `${FAKE.github}\n`);
+    symlinkSync(join(outside, 'keys.txt'), join(dir, 'link.txt'));
+    assert.equal(scanWorkingTree(dir).length, 0);
+  } finally {
+    rmSync(outside, { recursive: true, force: true });
+  }
 });

@@ -1,6 +1,6 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
-import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
+import { readFileSync, existsSync, lstatSync, readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { scanText, riskyFile } from './rules.js';
 
@@ -106,7 +106,8 @@ export function scanWorkingTree(root) {
     if (BINARY_EXT.test(f)) continue;
     const abs = join(root, f);
     if (!existsSync(abs)) continue;
-    const st = statSync(abs);
+    // lstat: git stores a symlink as its target path, so don't follow it out of the repo
+    const st = lstatSync(abs);
     if (!st.isFile() || st.size > MAX_BYTES) continue;
     findings.push(...scanContent(f, readFileSync(abs, 'utf8'), ignored));
   }
