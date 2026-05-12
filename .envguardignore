@@ -1,0 +1,2 @@
+# test fixtures intentionally contain fake secrets
+test/**
