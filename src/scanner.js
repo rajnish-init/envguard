@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
 import { readFileSync, existsSync, statSync, readdirSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { scanText, riskyFile } from './rules.js';
 
 const MAX_BYTES = 1_000_000;
@@ -48,6 +48,9 @@ export function isGitRepo(cwd) {
     return false;
   }
 }
+
+// Rules and ignore globs are written with '/', so normalize Windows paths
+export const toPosix = (p) => (sep === '/' ? p : p.split(sep).join('/'));
 
 function looksBinary(text) {
   return text.slice(0, 8000).includes('\u0000');
@@ -96,7 +99,7 @@ export function scanWorkingTree(root) {
   if (isGitRepo(root)) {
     files = git(root, ['ls-files', '-co', '--exclude-standard', '-z']).split('\0').filter(Boolean);
   } else {
-    files = walk(root).map((f) => relative(root, f));
+    files = walk(root).map((f) => toPosix(relative(root, f)));
   }
   const findings = [];
   for (const f of files) {
