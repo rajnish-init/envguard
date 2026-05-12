@@ -92,3 +92,11 @@ test('scanHistory attributes a risky file to the commit that first added it', ()
   assert.equal(risky.length, 1);
   assert.equal(risky[0].commit.sha, first);
 });
+
+test('scanHistory is not fooled by added lines that look like diff headers', () => {
+  writeFileSync(join(dir, 'notes.md'), `++ b/.env\nkey: ${FAKE.github}\n`);
+  git('add', 'notes.md');
+  git('commit', '-q', '-m', 'notes');
+  const f = scanHistory(dir);
+  assert.deepEqual(f.map((x) => [x.rule, x.file, x.line]), [['github-token', 'notes.md', 2]]);
+});

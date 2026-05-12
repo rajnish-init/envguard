@@ -112,11 +112,25 @@ export function scanHistory(root) {
   let commit = null;
   let file = null;
   let lineNo = 0;
+  let added = 0; // '+' lines still expected in the current hunk
   for (const raw of log.split('\n')) {
     if (raw.startsWith('__COMMIT__ ')) {
       const [, sha, date, ...author] = raw.split(' ');
       commit = { sha, date, author: author.join(' ') };
       file = null;
+      added = 0;
+      continue;
+    }
+    // Inside a hunk every '+' line is content, even one that looks like a header
+    if (added > 0 && raw.startsWith('+')) {
+      added--;
+      if (!file || ignored(file)) continue;
+      for (const f of scanText(raw.slice(1), file)) {
+        const key = `${f.rule}:${f.secret}`;
+        if (byKey.has(key)) Object.assign(byKey.get(key), { file, line: lineNo, commit });
+        else byKey.set(key, { ...f, line: lineNo, commit });
+      }
+      lineNo++;
       continue;
     }
     if (raw.startsWith('+++ ')) {
@@ -130,18 +144,10 @@ export function scanHistory(root) {
       continue;
     }
     if (raw.startsWith('@@')) {
-      const m = /\+(\d+)/.exec(raw);
+      // @@ -a,b +c,d @@  (d defaults to 1 when omitted)
+      const m = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/.exec(raw);
       lineNo = m ? Number(m[1]) : 0;
-      continue;
-    }
-    if (!file || ignored(file)) continue;
-    if (raw.startsWith('+') && !raw.startsWith('+++')) {
-      for (const f of scanText(raw.slice(1), file)) {
-        const key = `${f.rule}:${f.secret}`;
-        if (byKey.has(key)) Object.assign(byKey.get(key), { file, line: lineNo, commit });
-        else byKey.set(key, { ...f, line: lineNo, commit });
-      }
-      lineNo++;
+      added = m ? (m[2] === undefined ? 1 : Number(m[2])) : 0;
     }
   }
   return [...byKey.values()];
