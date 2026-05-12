@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scanStaged, scanHistory, scanWorkingTree } from '../src/scanner.js';
+import { scanStaged, scanHistory, scanWorkingTree, diffPath } from '../src/scanner.js';
 import { FAKE } from './fixtures.js';
 
 const BIN = fileURLToPath(new URL('../bin/envguard.js', import.meta.url));
@@ -99,4 +99,20 @@ test('scanHistory is not fooled by added lines that look like diff headers', () 
   git('commit', '-q', '-m', 'notes');
   const f = scanHistory(dir);
   assert.deepEqual(f.map((x) => [x.rule, x.file, x.line]), [['github-token', 'notes.md', 2]]);
+});
+
+test('diffPath unquotes C-style paths', () => {
+  assert.equal(diffPath('b/src/app.js'), 'src/app.js');
+  assert.equal(diffPath('/dev/null'), null);
+  assert.equal(diffPath('"b/caf\\303\\251/.env"'), 'café/.env');
+  assert.equal(diffPath('"b/tab\\there"'), 'tab\there');
+});
+
+test('scanHistory handles non-ASCII file names', () => {
+  execFileSync('mkdir', ['-p', join(dir, 'configuración')]);
+  writeFileSync(join(dir, 'configuración/.env'), `KEY=${FAKE.aws}\n`);
+  git('add', '.');
+  git('commit', '-q', '-m', 'add');
+  const files = new Set(scanHistory(dir).map((x) => x.file));
+  assert.deepEqual([...files], ['configuración/.env']);
 });

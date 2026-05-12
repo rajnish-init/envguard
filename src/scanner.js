@@ -134,7 +134,7 @@ export function scanHistory(root) {
       continue;
     }
     if (raw.startsWith('+++ ')) {
-      file = raw.startsWith('+++ b/') ? raw.slice(6) : null;
+      file = diffPath(raw.slice(4));
       if (file && !ignored(file)) {
         const why = riskyFile(file);
         const key = `risky:${file}`;
@@ -151,6 +151,30 @@ export function scanHistory(root) {
     }
   }
   return [...byKey.values()];
+}
+
+/** Path from a '+++ ' header: b/path, "b/quoted\tpath", or /dev/null (deleted). */
+export function diffPath(p) {
+  if (p.startsWith('"')) p = unquoteC(p);
+  return p.startsWith('b/') ? p.slice(2) : null;
+}
+
+// git C-quotes paths with special bytes: "caf\303\251" -> café
+function unquoteC(q) {
+  const bytes = [];
+  const esc = { n: 10, t: 9, r: 13, '"': 34, '\\': 92, a: 7, b: 8, f: 12, v: 11 };
+  for (let i = 1; i < q.length - 1; i++) {
+    if (q[i] !== '\\') {
+      bytes.push(...Buffer.from(q[i]));
+    } else if (/[0-7]/.test(q[i + 1])) {
+      bytes.push(parseInt(q.slice(i + 1, i + 4), 8));
+      i += 3;
+    } else {
+      bytes.push(esc[q[i + 1]] ?? q.charCodeAt(i + 1));
+      i++;
+    }
+  }
+  return Buffer.from(bytes).toString('utf8');
 }
 
 function walk(dir, out = []) {
