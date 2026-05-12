@@ -7,4 +7,5 @@ export const FAKE = {
   anthropic: 'sk-' + 'ant-' + 'api03-Qw7Er9Ty2Ui4Op6As8Df1Gh3Jk5',
   stripe: 'sk' + '_live_' + '51HcR3xKq9Lm2Np4Rt6Vw8Yb',
   google: 'AIza' + 'SyD8kq2Lm9Np4Rt6Vw1Yb3Cd5Fg7Hj0Kl2M',
+  npm: 'npm' + '_' + 'Qw7Er9Ty2Ui4Op6As8Df1Gh3Jk5Lz0Xc2Vb4',
 };

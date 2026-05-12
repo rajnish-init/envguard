@@ -14,6 +14,13 @@ test('detects provider keys', () => {
   assert.deepEqual(rulesFor(`key=${FAKE.google}`), ['google-api-key']);
 });
 
+test('detects npm tokens and .npmrc auth lines', () => {
+  assert.deepEqual(rulesFor(`token=${FAKE.npm}`), ['npm-token']);
+  assert.deepEqual(rulesFor(`//registry.npmjs.org/:_authToken=${FAKE.npm}`), ['npm-token']);
+  assert.deepEqual(rulesFor('//npm.example.com/:_authToken=Zx8Kq2Lm9Np4Rt6Vw1Yb'), ['npmrc-auth']);
+  assert.deepEqual(rulesFor('//registry.npmjs.org/:_authToken=${NPM_TOKEN}'), []);
+});
+
 test('anthropic keys are not double-reported as openai keys', () => {
   assert.ok(!rulesFor(FAKE.anthropic).includes('openai-key'));
 });

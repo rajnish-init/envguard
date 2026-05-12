@@ -7,6 +7,14 @@ export const RULES = [
   { id: 'openai-key', description: 'OpenAI API key', regex: /\b(sk-(?:proj-|svcacct-|admin-)?[A-Za-z0-9_-]{20,})/g, exclude: /^sk-ant-/ },
   { id: 'stripe-live-key', description: 'Stripe live secret key', regex: /\b((?:sk|rk)_live_[A-Za-z0-9]{20,})\b/g },
   { id: 'slack-token', description: 'Slack token', regex: /\b(xox[abprs]-[A-Za-z0-9-]{10,})\b/g },
+  { id: 'npm-token', description: 'npm access token', regex: /\b(npm_[A-Za-z0-9]{36})\b/g },
+  {
+    id: 'npmrc-auth',
+    description: 'npm registry auth token',
+    // //registry.npmjs.org/:_authToken=... in .npmrc (env references like ${NPM_TOKEN} are fine)
+    generic: true,
+    regex: /:_(?:authToken|auth|password)\s*=\s*["']?([^\s"'$][^\s"']{15,})/g,
+  },
   { id: 'google-api-key', description: 'Google API key', regex: /\b(AIza[0-9A-Za-z_-]{35})\b/g },
   { id: 'private-key', description: 'Private key block', regex: /(-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY(?: BLOCK)?-----)/g },
   {
@@ -15,6 +23,7 @@ export const RULES = [
     // SECRET_KEY = "..." / password: '...' / "apiKey": "..."
     regex: /\b[\w.-]*(?:secret|passwd|password|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)[\w.-]*["']?\s*[:=]\s*["']([^"'\s]{12,})["']/gi,
     minEntropy: 3.2,
+    generic: true,
   },
 ];
 
@@ -24,7 +33,6 @@ export const RISKY_FILES = [
   { re: /(^|\/)id_(rsa|dsa|ecdsa|ed25519)$/, why: 'SSH private key' },
   { re: /\.(pem|p12|pfx|keystore|jks)$/, why: 'key/certificate store' },
   { re: /(^|\/)credentials\.json$/, why: 'credentials file' },
-  { re: /(^|\/)\.npmrc$/, why: '.npmrc (may contain auth token)', contentOnly: true },
 ];
 
 const PLACEHOLDER = /^(x+|\*+|<.*>|\$\{.*\}|your[_-]?.*|changeme|example.*|placeholder|dummy|test|redacted|xxx.*|\.\.\.)$/i;
@@ -59,12 +67,14 @@ export function scanLine(line) {
       if (rule.minEntropy && shannonEntropy(secret) < rule.minEntropy) continue;
       // Skip values that are clearly references, not literals
       if (rule.id === 'generic-secret' && /^(process\.env|os\.environ|env\(|\$)/.test(secret)) continue;
-      hits.push({ rule: rule.id, description: rule.description, secret, column: m.index + 1 });
+      hits.push({ rule: rule.id, description: rule.description, secret, column: m.index + 1, generic: !!rule.generic });
     }
   }
-  // A specific rule beats generic-secret on the same value
-  const specific = new Set(hits.filter((h) => h.rule !== 'generic-secret').map((h) => h.secret));
-  return hits.filter((h) => h.rule !== 'generic-secret' || ![...specific].some((s) => h.secret.includes(s)));
+  // A provider-specific rule beats a generic rule on the same value
+  const specific = hits.filter((h) => !h.generic).map((h) => h.secret);
+  return hits
+    .filter((h) => !h.generic || !specific.some((s) => h.secret.includes(s)))
+    .map(({ generic, ...h }) => h);
 }
 
 export function scanText(text, file) {
@@ -79,7 +89,6 @@ export function scanText(text, file) {
 
 export function riskyFile(path) {
   for (const r of RISKY_FILES) {
-    if (r.contentOnly) continue;
     if (r.re.test(path) && !(r.allow && r.allow.test(path))) return r.why;
   }
   return null;
