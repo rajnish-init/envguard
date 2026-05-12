@@ -145,3 +145,12 @@ test('scanning a subdirectory uses repo-relative paths and the root ignore file'
   writeFileSync(join(dir, 'other.txt'), `${FAKE.github}\n`);
   assert.deepEqual(scanWorkingTree(join(dir, 'app')).map((f) => f.file), ['app/src/k.txt']);
 });
+
+test('scanStaged only checks added lines, not secrets already committed', () => {
+  writeFileSync(join(dir, 'legacy.py'), `KEY = "${FAKE.openai}"\nx = 1\n`);
+  git('add', '.');
+  git('commit', '-q', '-m', 'legacy');
+  writeFileSync(join(dir, 'legacy.py'), `KEY = "${FAKE.openai}"\nx = 2\ny = "${FAKE.github}"\n`);
+  git('add', '.');
+  assert.deepEqual(scanStaged(dir).map((f) => [f.rule, f.line]), [['github-token', 3]]);
+});

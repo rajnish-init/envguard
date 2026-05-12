@@ -124,23 +124,28 @@ export function scanWorkingTree(dir) {
   return findings;
 }
 
-/** Scan what is staged right now (what the next commit will contain). */
+/**
+ * Scan what is staged right now (what the next commit will contain).
+ * Only added lines are checked, so a secret that is already committed doesn't
+ * block every later commit to that file (`envguard history` reports those).
+ */
 export function scanStaged(dir) {
   const root = repoRoot(dir);
   const ignored = loadIgnore(root);
-  const files = git(root, ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z']).split('\0').filter(Boolean);
   const findings = [];
-  for (const f of files) {
-    if (BINARY_EXT.test(f)) continue;
-    let text = '';
-    try {
-      text = git(root, ['show', `:${f}`]);
-    } catch {
-      continue;
-    }
-    if (text.length > MAX_BYTES) continue;
-    findings.push(...scanContent(f, text, ignored));
+  const names = git(root, ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z']).split('\0').filter(Boolean);
+  for (const file of names) {
+    const why = !ignored(file) && riskyFile(file);
+    if (why) findings.push({ file, line: 0, rule: 'risky-file', description: `${why} should not be committed`, secret: '' });
   }
+  const diff = git(root, ['diff', '--cached', '-U0', '--no-color', '--no-ext-diff', '--diff-filter=ACMR']);
+  const parser = createDiffParser({
+    onAdded(file, text, line) {
+      if (ignored(file) || BINARY_EXT.test(file)) return;
+      for (const h of scanText(text, file)) findings.push({ ...h, line });
+    },
+  });
+  for (const raw of diff.split('\n')) parser.push(raw);
   return findings;
 }
 
