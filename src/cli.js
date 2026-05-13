@@ -7,6 +7,8 @@ import { colorEnabled, formatJson, formatText } from './format.js';
 
 const BIN = fileURLToPath(new URL('../bin/envguard.js', import.meta.url));
 
+export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version;
+
 export const HELP = `envguard - keep API keys and .env files out of git
 
 Usage:
@@ -18,6 +20,8 @@ Usage:
 Options:
   --json                    machine-readable output
   --show                    print secrets unredacted (careful)
+  -v, --version             print the version
+  -h, --help                show this help
 
 Silence a line with a trailing "envguard:allow" comment, or list paths
 in .envguardignore (globs, one per line).
@@ -44,6 +48,7 @@ export async function main(argv, io = {}) {
         json: { type: 'boolean' },
         show: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
+        version: { type: 'boolean', short: 'v' },
       },
     }));
   } catch (e) {
@@ -52,6 +57,11 @@ export async function main(argv, io = {}) {
 
   const [cmd, dirArg] = positionals;
   const root = resolve(dirArg || '.');
+
+  if (values.version) {
+    out(`${VERSION}\n`);
+    return 0;
+  }
 
   if (values.help || !cmd) {
     out(HELP + '\n');

@@ -67,3 +67,9 @@ test('--json redacts secrets unless --show', async () => {
   const [g] = JSON.parse((await cli(['scan', dir, '--json', '--show'])).stdout);
   assert.equal(g.secret, FAKE.github);
 });
+
+test('--version prints the package version', async () => {
+  const r = await cli(['--version']);
+  assert.equal(r.code, 0);
+  assert.match(r.stdout, /^\d+\.\d+\.\d+\n$/);
+});
