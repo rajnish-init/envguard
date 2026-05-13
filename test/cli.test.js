@@ -73,3 +73,14 @@ test('--version prints the package version', async () => {
   assert.equal(r.code, 0);
   assert.match(r.stdout, /^\d+\.\d+\.\d+\n$/);
 });
+
+test('rules lists built-in rules and reflects the config', async () => {
+  writeFileSync(join(dir, 'cfg.json'), JSON.stringify({ disable: ['jwt'], rules: [{ id: 'acme', regex: 'acme_\\w+' }] }));
+  const r = await cli(['rules', '--config', join(dir, 'cfg.json')]);
+  assert.equal(r.code, 0);
+  assert.match(r.stdout, /^aws-access-key\s+AWS access key ID$/m);
+  assert.match(r.stdout, /^jwt\s+.*\(disabled\)$/m);
+  assert.match(r.stdout, /^acme\s+acme\s+\(custom\)$/m);
+  const list = JSON.parse((await cli(['rules', '--json'])).stdout);
+  assert.ok(list.some((x) => x.id === 'risky-file' && x.enabled));
+});

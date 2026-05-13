@@ -4,6 +4,8 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanWorkingTree, scanStaged, scanHistory, isGitRepo, hooksDir, hookScript } from './scanner.js';
 import { colorEnabled, formatJson, formatText } from './format.js';
+import { loadConfig } from './config.js';
+import { RULES } from './rules.js';
 
 const BIN = fileURLToPath(new URL('../bin/envguard.js', import.meta.url));
 
@@ -16,6 +18,7 @@ Usage:
   envguard staged           scan staged changes (what the pre-commit hook runs)
   envguard history [dir]    scan every commit on every branch for leaked secrets
   envguard install [dir]    install the git pre-commit hook
+  envguard rules            list detection rules (ids work in config and envguard:allow=)
 
 Options:
   --json                    machine-readable output
@@ -73,6 +76,24 @@ export async function main(argv, io = {}) {
   const needGit = () => {
     if (!isGitRepo(root)) throw new UsageError(`${root} is not a git repository`);
   };
+
+  if (cmd === 'rules') {
+    const base = isGitRepo(root) ? root : process.cwd();
+    const config = loadConfig(base, values.config);
+    const active = new Set(config.rules.map((r) => r.id));
+    const all = [...RULES, ...config.rules.filter((r) => r.custom)];
+    const list = all.map((r) => ({ id: r.id, description: r.description, enabled: active.has(r.id), custom: !!r.custom }));
+    list.push({ id: 'risky-file', description: 'File that should never be committed (.env, keys, ...)', enabled: config.checkFiles, custom: false });
+    if (values.json) out(JSON.stringify(list, null, 2) + '\n');
+    else {
+      const w = Math.max(...list.map((r) => r.id.length));
+      for (const r of list) {
+        const tag = !r.enabled ? '  (disabled)' : r.custom ? '  (custom)' : '';
+        out(`${r.id.padEnd(w)}  ${r.description}${tag}\n`);
+      }
+    }
+    return 0;
+  }
 
   const opts = { configPath: values.config };
   let findings;
