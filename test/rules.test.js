@@ -112,3 +112,10 @@ test('env-secret catches unquoted .env values', () => {
   assert.deepEqual(rulesFor('API_KEY_HEADER=X_CUSTOM_API_HEADER'), []);
   assert.deepEqual(rulesFor(`OPENAI_API_KEY=${FAKE.openai}`), ['openai-key']);
 });
+
+test('generic-secret ignores keys that name rather than hold a secret', () => {
+  assert.deepEqual(rulesFor('passwordField = "h7#Kq9!mZ2xLp4Wv"'), []);
+  assert.deepEqual(rulesFor('"secretArn": "arn:aws:secretsmanager:us-east-1:12345:secret:db-Ab12Cd"'), []);
+  assert.deepEqual(rulesFor('api_key_header: "X-Api-Key-Zr8pQ2m"'), []);
+  assert.deepEqual(rulesFor('client_secret: "h7#Kq9!mZ2xLp4Wv"'), ['generic-secret']);
+});

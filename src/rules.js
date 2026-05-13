@@ -138,7 +138,10 @@ export const RULES = [
     id: 'generic-secret',
     description: 'Hardcoded secret assignment',
     // SECRET_KEY = "..." / password: '...' / "apiKey": "..."
-    regex: /\b[\w.-]*(?:secret|passwd|password|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)[\w.-]*["']?\s*[:=]\s*["']([^"'\s]{12,})["']/gi,
+    regex: /\b([\w.-]*(?:secret|passwd|password|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)[\w.-]*)["']?\s*[:=]\s*["']([^"'\s]{12,})["']/gi,
+    group: 2,
+    // passwordField = "...", SECRET_NAME: "...", token_url = "..." name the thing, they don't hold it
+    check: ([, key]) => !NOT_A_SECRET_KEY.test(key),
     minEntropy: 3.2,
     generic: true,
   },
@@ -155,6 +158,9 @@ export const RISKY_FILES = [
 // Documentation keys (AKIAIOSFODNN7EXAMPLE) and filler. Real keys are random
 // enough that these words never appear in them by chance.
 const STOPWORDS = /example|placeholder|dummy|sample|fake|x{6,}|0{8,}|1234567/i;
+
+const NOT_A_SECRET_KEY =
+  /(?:name|label|field|hint|placeholder|prompt|url|uri|path|file|dir|header|param|env|var|type|length|len|regex|pattern|policy|rule|message|msg|error|text|title|description|ref|arn|version)s?$/i;
 
 // Generic rules only: identifiers and slugs (my-app-production, SOME_CONSTANT,
 // com.example.App) are names, not secrets, however varied their letters.
