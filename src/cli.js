@@ -20,6 +20,7 @@ Usage:
 Options:
   --json                    machine-readable output
   --show                    print secrets unredacted (careful)
+  -c, --config <file>       config file (default: .envguard.json in the repo root)
   -v, --version             print the version
   -h, --help                show this help
 
@@ -49,6 +50,7 @@ export async function main(argv, io = {}) {
         show: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
+        config: { type: 'string', short: 'c' },
       },
     }));
   } catch (e) {
@@ -72,14 +74,15 @@ export async function main(argv, io = {}) {
     if (!isGitRepo(root)) throw new UsageError(`${root} is not a git repository`);
   };
 
+  const opts = { configPath: values.config };
   let findings;
-  if (cmd === 'scan') findings = scanWorkingTree(root);
+  if (cmd === 'scan') findings = scanWorkingTree(root, opts);
   else if (cmd === 'staged') {
     needGit();
-    findings = scanStaged(root);
+    findings = scanStaged(root, opts);
   } else if (cmd === 'history') {
     needGit();
-    findings = await scanHistory(root);
+    findings = await scanHistory(root, opts);
   } else if (cmd === 'install') {
     needGit();
     const dir = hooksDir(root);

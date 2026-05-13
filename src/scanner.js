@@ -4,7 +4,8 @@ import { readFileSync, existsSync, lstatSync, readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { scanText, riskyFile } from './rules.js';
 import { createDiffParser } from './diff.js';
-import { loadIgnore } from './ignore.js';
+import { loadIgnore, parseIgnore } from './ignore.js';
+import { loadConfig } from './config.js';
 
 export { loadIgnore, globToRegex } from './ignore.js';
 
@@ -73,14 +74,21 @@ function looksBinary(text) {
  * Callers may pass their own (tests, the CLI with --config); otherwise it is
  * built from the repository's .envguardignore.
  */
-export function scanContext(root, ctx = {}) {
-  return { ignored: loadIgnore(root), match: {}, ...ctx };
+export function scanContext(root, { config, configPath } = {}) {
+  config ??= loadConfig(root, configPath);
+  const fromFile = loadIgnore(root);
+  const fromConfig = parseIgnore(config.ignore.join('\n'));
+  return {
+    ignored: (p) => fromFile(p) || fromConfig(p),
+    checkFiles: config.checkFiles,
+    match: { rules: config.rules, allowlist: config.allowlist },
+  };
 }
 
-function scanContent(path, text, { ignored, match }) {
+function scanContent(path, text, { ignored, match, checkFiles }) {
   if (ignored(path)) return [];
   const out = [];
-  const why = riskyFile(path);
+  const why = checkFiles && riskyFile(path);
   if (why) out.push({ file: path, line: 0, rule: 'risky-file', description: `${why} should not be committed`, secret: '' });
   if (text && !looksBinary(text)) out.push(...scanText(text, path, match));
   return out;
@@ -120,11 +128,11 @@ export function scanWorkingTree(dir, options = {}) {
  */
 export function scanStaged(dir, options = {}) {
   const root = repoRoot(dir);
-  const { ignored, match } = scanContext(root, options);
+  const { ignored, match, checkFiles } = scanContext(root, options);
   const findings = [];
   const names = git(root, ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z']).split('\0').filter(Boolean);
   for (const file of names) {
-    const why = !ignored(file) && riskyFile(file);
+    const why = checkFiles && !ignored(file) && riskyFile(file);
     if (why) findings.push({ file, line: 0, rule: 'risky-file', description: `${why} should not be committed`, secret: '' });
   }
   const diff = git(root, ['diff', '--cached', ...DIFF_FLAGS, '--diff-filter=ACMR']);
@@ -144,7 +152,7 @@ export function scanStaged(dir, options = {}) {
  */
 export async function scanHistory(dir, options = {}) {
   const root = repoRoot(dir);
-  const { ignored, match } = scanContext(root, options);
+  const { ignored, match, checkFiles } = scanContext(root, options);
   const log = gitLines(root, ['log', '--all', '-p', ...DIFF_FLAGS, '--format=__COMMIT__ %H %ad %an', '--date=short']);
   // key -> finding; git log is newest-first, so re-sightings move the finding back
   // to an older commit until it rests on the one that introduced it
@@ -152,7 +160,7 @@ export async function scanHistory(dir, options = {}) {
   let commit = null;
   const diff = createDiffParser({
     onFile(file) {
-      if (ignored(file)) return;
+      if (ignored(file) || !checkFiles) return;
       const why = riskyFile(file);
       const key = `risky:${file}`;
       if (why && byKey.has(key)) byKey.get(key).commit = commit;
