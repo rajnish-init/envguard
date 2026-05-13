@@ -93,3 +93,11 @@ test('jwt requires a decodable signed header', () => {
   assert.deepEqual(rulesFor(`t=${b64({ alg: 'none' })}.${payload}.${sig}`), []);
   assert.deepEqual(rulesFor(`t=eyJ${'notbase64json'}.eyJ${'alsonotjson'}.${sig}`), []);
 });
+
+test('bearer-token catches hardcoded Authorization headers', () => {
+  const tok = 'q8Zr2' + 'Lm9xKw4Tp7Vn3Yb6';
+  assert.deepEqual(rulesFor(`curl -H "Authorization: Bearer ${tok}" https://api.x.io`), ['bearer-token']);
+  assert.deepEqual(rulesFor(`headers: { Authorization: 'token ${tok}' }`), ['bearer-token']);
+  assert.deepEqual(rulesFor('-H "Authorization: Bearer $API_TOKEN"'), []);
+  assert.deepEqual(rulesFor(`-H "Authorization: Bearer \${token}"`), []);
+});

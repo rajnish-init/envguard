@@ -118,6 +118,14 @@ export const RULES = [
       !/^(\$|%|\{|<|\*+$)|^(pass(word)?|pwd|secret|changeme|admin|root|postgres|mysql|guest|token)$/i.test(pass),
   },
   {
+    id: 'bearer-token',
+    description: 'Hardcoded bearer token',
+    // curl -H "Authorization: Bearer ...", headers: { Authorization: 'Bearer ...' }
+    regex: /\bAuthorization["']?\s*[:=]\s*["']?(?:Bearer|token)\s+([A-Za-z0-9._~+/-]{20,}=*)/gi,
+    minEntropy: 3.5,
+    generic: true,
+  },
+  {
     id: 'generic-secret',
     description: 'Hardcoded secret assignment',
     // SECRET_KEY = "..." / password: '...' / "apiKey": "..."
