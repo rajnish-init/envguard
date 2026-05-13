@@ -126,6 +126,15 @@ export const RULES = [
     generic: true,
   },
   {
+    id: 'env-secret',
+    description: 'Secret in env-style assignment',
+    // DB_PASSWORD=h7#Kq9!mZ2xLp4Wv  /  export API_KEY=...  (unquoted, as in .env files)
+    regex:
+      /^\s*(?:export\s+)?[A-Z0-9_]*(?:SECRET|PASSWORD|PASSWD|API_?KEY|ACCESS_?TOKEN|AUTH_?TOKEN|PRIVATE_?KEY|CREDENTIALS?)[A-Z0-9_]*\s*=\s*([^\s"'#$][^\s"']{11,})(?:\s+#.*)?\s*$/g,
+    minEntropy: 3.2,
+    generic: true,
+  },
+  {
     id: 'generic-secret',
     description: 'Hardcoded secret assignment',
     // SECRET_KEY = "..." / password: '...' / "apiKey": "..."
@@ -146,6 +155,10 @@ export const RISKY_FILES = [
 // Documentation keys (AKIAIOSFODNN7EXAMPLE) and filler. Real keys are random
 // enough that these words never appear in them by chance.
 const STOPWORDS = /example|placeholder|dummy|sample|fake|x{6,}|0{8,}|1234567/i;
+
+// Generic rules only: identifiers and slugs (my-app-production, SOME_CONSTANT,
+// com.example.App) are names, not secrets, however varied their letters.
+const WORDY = /^(?:[a-z]+(?:[-_.][a-z]+)+|[A-Z]+(?:_[A-Z]+)+|[a-z]+(?:[A-Z][a-z]+)+)$/;
 
 const PLACEHOLDER = /^(x+|\*+|<.*>|\$\{.*\}|your[_-]?.*|changeme|example.*|placeholder|dummy|test|redacted|xxx.*|\.\.\.)$/i;
 
@@ -179,6 +192,7 @@ export function scanLine(line, { specificOnly = false } = {}) {
       if (rule.exclude?.test(secret)) continue;
       if (PLACEHOLDER.test(secret) || STOPWORDS.test(secret)) continue;
       if (rule.minEntropy && shannonEntropy(secret) < rule.minEntropy) continue;
+      if (rule.generic && WORDY.test(secret)) continue;
       // Skip values that are clearly references, not literals
       if (rule.id === 'generic-secret' && /^(process\.env|os\.environ|env\(|\$)/.test(secret)) continue;
       hits.push({ rule: rule.id, description: rule.description, secret, column: m.index + 1, generic: !!rule.generic });

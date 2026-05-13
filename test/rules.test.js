@@ -101,3 +101,14 @@ test('bearer-token catches hardcoded Authorization headers', () => {
   assert.deepEqual(rulesFor('-H "Authorization: Bearer $API_TOKEN"'), []);
   assert.deepEqual(rulesFor(`-H "Authorization: Bearer \${token}"`), []);
 });
+
+test('env-secret catches unquoted .env values', () => {
+  assert.deepEqual(rulesFor('DB_PASSWORD=h7#Kq9!mZ2xLp4Wv'), ['env-secret']);
+  assert.deepEqual(rulesFor('export JWT_SECRET=Zr8pQ2mL9xVt4Kw7'), ['env-secret']);
+  assert.deepEqual(rulesFor('DB_PASSWORD=h7#Kq9!mZ2xLp4Wv # prod'), ['env-secret']);
+  assert.deepEqual(rulesFor('DB_PASSWORD=$OTHER_VAR'), []);
+  assert.deepEqual(rulesFor('DB_PASSWORD='), []);
+  assert.deepEqual(rulesFor('SECRET_NAME=my-app-production'), []); // a slug, not a secret
+  assert.deepEqual(rulesFor('API_KEY_HEADER=X_CUSTOM_API_HEADER'), []);
+  assert.deepEqual(rulesFor(`OPENAI_API_KEY=${FAKE.openai}`), ['openai-key']);
+});
