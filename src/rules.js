@@ -193,9 +193,13 @@ export function redact(secret) {
 
 /** Scan one line of text. Returns [{ rule, description, secret, column }] */
 export function scanLine(line, { specificOnly = false } = {}) {
-  if (/envguard:allow/.test(line)) return [];
+  // "envguard:allow" silences the line; "envguard:allow=rule-a,rule-b" only those rules
+  const allow = /envguard:allow(?:=([\w,-]+))?/.exec(line);
+  if (allow && !allow[1]) return [];
+  const allowed = new Set(allow ? allow[1].split(',') : []);
   const hits = [];
   for (const rule of RULES) {
+    if (allowed.has(rule.id)) continue;
     if (specificOnly && rule.generic) continue;
     rule.regex.lastIndex = 0;
     let m;

@@ -42,6 +42,13 @@ test('generic-secret requires a random-looking literal', () => {
 
 test('envguard:allow silences a line', () => {
   assert.deepEqual(rulesFor(`k = "${FAKE.openai}" // envguard:allow`), []);
+  assert.deepEqual(rulesFor(`k = "${FAKE.openai}" // envguard:allow test fixture`), []);
+});
+
+test('envguard:allow=rule only silences the named rules', () => {
+  const line = `password = "h7#Kq9!mZ2xLp4Wv"; k = "${FAKE.github}"`;
+  assert.deepEqual(rulesFor(`${line} // envguard:allow=generic-secret`), ['github-token']);
+  assert.deepEqual(rulesFor(`${line} // envguard:allow=generic-secret,github-token`), []);
 });
 
 test('riskyFile flags .env but not .env.example', () => {
