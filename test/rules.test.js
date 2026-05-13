@@ -119,3 +119,9 @@ test('generic-secret ignores keys that name rather than hold a secret', () => {
   assert.deepEqual(rulesFor('api_key_header: "X-Api-Key-Zr8pQ2m"'), []);
   assert.deepEqual(rulesFor('client_secret: "h7#Kq9!mZ2xLp4Wv"'), ['generic-secret']);
 });
+
+test('generic-secret covers refresh tokens, signing and encryption keys', () => {
+  assert.deepEqual(rulesFor('refresh_token: "Zr8pQ2mL9xVt4Kw7Yb3"'), ['generic-secret']);
+  assert.deepEqual(rulesFor('const signingKey = "Zr8pQ2mL9xVt4Kw7Yb3";'), ['generic-secret']);
+  assert.deepEqual(rulesFor('ENCRYPTION_KEY: "Zr8pQ2mL9xVt4Kw7Yb3"'), ['generic-secret']);
+});

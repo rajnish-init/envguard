@@ -138,7 +138,7 @@ export const RULES = [
     id: 'generic-secret',
     description: 'Hardcoded secret assignment',
     // SECRET_KEY = "..." / password: '...' / "apiKey": "..."
-    regex: /\b([\w.-]*(?:secret|passwd|password|api[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret)[\w.-]*)["']?\s*[:=]\s*["']([^"'\s]{12,})["']/gi,
+    regex: /\b([\w.-]*(?:secret|passwd|password|api[_-]?key|access[_-]?token|auth[_-]?token|refresh[_-]?token|client[_-]?secret|private[_-]?key|signing[_-]?key|encryption[_-]?key|credentials?|webhook[_-]?url)[\w.-]*)["']?\s*[:=]\s*["']([^"'\s]{12,})["']/gi,
     group: 2,
     // passwordField = "...", SECRET_NAME: "...", token_url = "..." name the thing, they don't hold it
     check: ([, key]) => !NOT_A_SECRET_KEY.test(key),
