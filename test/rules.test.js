@@ -72,3 +72,15 @@ test('documentation example keys are ignored', () => {
   assert.deepEqual(rulesFor('key: sk_live_' + 'xxxxxxxxxxxxxxxxxxxxxxxx'), []);
   assert.deepEqual(rulesFor('OPENAI_API_KEY=sk-' + 'proj-your-fake-key-1234567890'), []);
 });
+
+test('url-credentials skips local, templated and placeholder passwords', () => {
+  const pw = 'Tq9' + 'vLm2Xw8Zr';
+  assert.deepEqual(rulesFor(`DATABASE_URL=postgres://app:${pw}@db.internal.net:5432/app`), ['url-credentials']);
+  assert.deepEqual(rulesFor(`git clone https://bot:${pw}@git.corp.net/repo.git`), ['url-credentials']);
+  assert.deepEqual(rulesFor(`postgres://app:${pw}@localhost:5432/app`), []);
+  assert.deepEqual(rulesFor('postgres://postgres:postgres@db:5432/app'), []);
+  assert.deepEqual(rulesFor('mongodb+srv://app:${DB_PASS}@cluster0.mongodb.net'), []);
+  assert.deepEqual(rulesFor('redis://:<password>@cache.internal.net'), []);
+  assert.deepEqual(rulesFor(`REDIS_URL=rediss://:${pw}@cache.internal.net:6380`), ['url-credentials']);
+  assert.deepEqual(rulesFor('https://user:pass@example.com/'), []);
+});

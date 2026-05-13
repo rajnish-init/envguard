@@ -1,4 +1,7 @@
-// Each rule: id, description, regex (global), and optional `group` for the secret part.
+// Each rule: id, description, regex (global). Optional: group (capture group
+// holding the secret, default 1), check(match) => false to reject a match,
+// minEntropy, exclude (regex the secret must not match), generic (yields to
+// provider-specific rules on the same value).
 export const RULES = [
   { id: 'aws-access-key', description: 'AWS access key ID', regex: /\b((?:AKIA|ASIA)[0-9A-Z]{16})\b/g },
   { id: 'github-token', description: 'GitHub token', regex: /\b((?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,})\b/g },
@@ -88,6 +91,18 @@ export const RULES = [
   { id: 'grafana-token', description: 'Grafana service account token', regex: /\b(glsa_[A-Za-z0-9]{32}_[a-f0-9]{8})\b/g },
   { id: 'newrelic-key', description: 'New Relic user API key', regex: /\b(NRAK-[A-Z0-9]{27})\b/g },
   {
+    id: 'url-credentials',
+    description: 'Password in connection URL',
+    // postgres://user:pass@host, https://user:token@git.example.com, ...
+    regex:
+      /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?|mssql|sqlserver|https?|ftps?|smtps?|ldaps?):\/\/([^\s:/@'"`]*):([^\s/@'"`]+)@([^\s/:'"`?#]+)/gi,
+    group: 2,
+    check: ([, user, pass, host]) =>
+      pass !== user &&
+      !/^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|host\.docker\.internal|(.*\.)?example\.(com|org|net))$/i.test(host) &&
+      !/^(\$|%|\{|<|\*+$)|^(pass(word)?|pwd|secret|changeme|admin|root|postgres|mysql|guest|token)$/i.test(pass),
+  },
+  {
     id: 'generic-secret',
     description: 'Hardcoded secret assignment',
     // SECRET_KEY = "..." / password: '...' / "apiKey": "..."
@@ -136,7 +151,8 @@ export function scanLine(line, { specificOnly = false } = {}) {
     rule.regex.lastIndex = 0;
     let m;
     while ((m = rule.regex.exec(line))) {
-      const secret = m[1];
+      const secret = m[rule.group ?? 1];
+      if (!secret || (rule.check && !rule.check(m))) continue;
       if (rule.exclude?.test(secret)) continue;
       if (PLACEHOLDER.test(secret) || STOPWORDS.test(secret)) continue;
       if (rule.minEntropy && shannonEntropy(secret) < rule.minEntropy) continue;
