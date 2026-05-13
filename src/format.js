@@ -1,0 +1,41 @@
+import { redact } from './rules.js';
+
+/** Decide whether to emit ANSI color. https://no-color.org, https://force-color.org */
+export function colorEnabled(env, isTTY) {
+  if ('NO_COLOR' in env && env.NO_COLOR !== '') return false;
+  if ('FORCE_COLOR' in env && env.FORCE_COLOR !== '0') return true;
+  return !!isTTY && env.TERM !== 'dumb';
+}
+
+export function painter(enabled) {
+  const c = (code) => (s) => (enabled ? `\x1b[${code}m${s}\x1b[0m` : s);
+  return { red: c(31), green: c(32), yellow: c(33), dim: c(2) };
+}
+
+const shown = (f, show) => (show ? f.secret : redact(f.secret));
+
+export function formatJson(findings, { show = false } = {}) {
+  return JSON.stringify(findings.map((f) => ({ ...f, secret: shown(f, show) })), null, 2) + '\n';
+}
+
+export function formatText(findings, { cmd, show = false, color = false } = {}) {
+  const p = painter(color);
+  if (!findings.length) return p.green(`envguard: no secrets found (${cmd})`) + '\n';
+
+  const out = [p.red(`envguard: ${findings.length} potential secret${findings.length > 1 ? 's' : ''} found`), ''];
+  for (const f of findings) {
+    const loc = f.line ? `${f.file}:${f.line}${f.column ? `:${f.column}` : ''}` : f.file;
+    const secret = f.secret ? `  ${shown(f, show)}` : '';
+    out.push(`  ${p.yellow(loc)}  ${f.description}${p.dim(secret)}`);
+    if (f.commit) out.push(p.dim(`      introduced in ${f.commit.sha.slice(0, 10)} on ${f.commit.date} by ${f.commit.author}`));
+  }
+  out.push('');
+  if (cmd === 'staged') {
+    out.push('Commit blocked. Move the secret into an untracked .env file (and add .env to .gitignore),');
+    out.push('or mark a false positive with an "envguard:allow" comment. To skip once: git commit --no-verify');
+  } else if (cmd === 'history') {
+    out.push('Deleting a file does not remove it from git history, and anyone who cloned the repo still has it.');
+    out.push('Rotate (revoke and reissue) each key listed above first, then rewrite history if you need to.');
+  }
+  return out.join('\n') + '\n';
+}

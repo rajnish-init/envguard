@@ -1,10 +1,31 @@
-import { test } from 'node:test';
+import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { main } from '../src/cli.js';
+import { FAKE } from './fixtures.js';
 
 const BIN = fileURLToPath(new URL('../bin/envguard.js', import.meta.url));
-export const run = (args, opts = {}) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', ...opts });
+const run = (args, opts = {}) => spawnSync(process.execPath, [BIN, ...args], { encoding: 'utf8', ...opts });
+
+/** Run main() in-process and capture its output. */
+async function cli(args, env = {}) {
+  let stdout = '';
+  let stderr = '';
+  const code = await main(args, {
+    stdout: { write: (s) => (stdout += s), isTTY: false },
+    stderr: { write: (s) => (stderr += s) },
+    env,
+  });
+  return { code, stdout, stderr };
+}
+
+let dir;
+beforeEach(() => (dir = mkdtempSync(join(tmpdir(), 'envguard-cli-'))));
+afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
 test('unknown options exit 2 without a stack trace', () => {
   const r = run(['scan', '--bogus']);
@@ -19,41 +40,30 @@ test('scanning a missing directory exits 2', () => {
   assert.match(r.stderr, /^envguard: /);
 });
 
-test('no command prints help and exits 2', () => {
-  const r = run([]);
-  assert.equal(r.status, 2);
-  assert.match(r.stdout, /Usage:/);
+test('no command prints help and exits 2; --help exits 0', async () => {
+  assert.equal((await cli([])).code, 2);
+  const h = await cli(['--help']);
+  assert.equal(h.code, 0);
+  assert.match(h.stdout, /Usage:/);
 });
 
 test('text output includes line and column', async () => {
-  const { mkdtempSync, writeFileSync, rmSync } = await import('node:fs');
-  const { join } = await import('node:path');
-  const { tmpdir } = await import('node:os');
-  const { FAKE } = await import('./fixtures.js');
-  const dir = mkdtempSync(join(tmpdir(), 'envguard-cli-'));
-  try {
-    writeFileSync(join(dir, 'a.js'), `\nconst k = "${FAKE.github}";\n`);
-    const r = run(['scan', dir]);
-    assert.equal(r.status, 1);
-    assert.match(r.stdout, /a\.js:2:12/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  writeFileSync(join(dir, 'a.js'), `\nconst k = "${FAKE.github}";\n`);
+  const r = await cli(['scan', dir]);
+  assert.equal(r.code, 1);
+  assert.match(r.stdout, /a\.js:2:12/);
 });
 
 test('NO_COLOR and FORCE_COLOR control ANSI output', async () => {
-  const { mkdtempSync, rmSync } = await import('node:fs');
-  const { join } = await import('node:path');
-  const { tmpdir } = await import('node:os');
-  const dir = mkdtempSync(join(tmpdir(), 'envguard-cli-'));
-  try {
-    const base = { ...process.env };
-    delete base.NO_COLOR;
-    delete base.FORCE_COLOR;
-    assert.doesNotMatch(run(['scan', dir], { env: base }).stdout, /\x1b\[/, 'piped output is plain');
-    assert.match(run(['scan', dir], { env: { ...base, FORCE_COLOR: '1' } }).stdout, /\x1b\[32m/);
-    assert.doesNotMatch(run(['scan', dir], { env: { ...base, FORCE_COLOR: '1', NO_COLOR: '1' } }).stdout, /\x1b\[/);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
+  assert.doesNotMatch((await cli(['scan', dir])).stdout, /\x1b\[/, 'piped output is plain');
+  assert.match((await cli(['scan', dir], { FORCE_COLOR: '1' })).stdout, /\x1b\[32m/);
+  assert.doesNotMatch((await cli(['scan', dir], { FORCE_COLOR: '1', NO_COLOR: '1' })).stdout, /\x1b\[/);
+});
+
+test('--json redacts secrets unless --show', async () => {
+  writeFileSync(join(dir, 'a.js'), `k = "${FAKE.github}"\n`);
+  const [f] = JSON.parse((await cli(['scan', dir, '--json'])).stdout);
+  assert.notEqual(f.secret, FAKE.github);
+  const [g] = JSON.parse((await cli(['scan', dir, '--json', '--show'])).stdout);
+  assert.equal(g.secret, FAKE.github);
 });
