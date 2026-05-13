@@ -24,6 +24,16 @@ const CASES = [
   ['square-token', `SQUARE_ACCESS_TOKEN=EAAA${gen(60, 'b64url')}`],
   ['square-secret', `secret = "sq0csp-${gen(43, 'b64url')}"`],
   ['braintree-token', `token = "access_token$production$${gen(16, 'lower')}$${gen(32, 'hex')}"`],
+  ['digitalocean-token', `DIGITALOCEAN_TOKEN=dop_v1_${gen(64, 'hex')}`],
+  ['azure-storage-key', `DefaultEndpointsProtocol=https;AccountName=acct;AccountKey=${gen(86, 'b64')}==;EndpointSuffix=core.windows.net`],
+  ['google-oauth-secret', `"client_secret": "GOCSPX-${gen(28, 'b64url')}"`],
+  ['gcp-service-account', `  "private_key_id": "${gen(40, 'hex')}",`],
+  ['vault-token', `VAULT_TOKEN=hvs.${gen(90, 'b64url')}`],
+  ['terraform-cloud-token', `token = "${gen(14)}.atlasv1.${gen(67, 'b64url')}"`],
+  ['alibaba-key', `ALIBABA_CLOUD_ACCESS_KEY_ID=LTAI${gen(20)}`],
+  ['heroku-key', `HEROKU_API_KEY=HRKU-AA${gen(58, 'b64url')}`],
+  ['docker-hub-token', `echo dckr_pat_${gen(27, 'b64url')} | docker login -u me --password-stdin`],
+  ['supabase-key', `SUPABASE_ACCESS_TOKEN=sbp_${gen(40, 'hex')}`],
 ];
 
 for (const [rule, line] of CASES) {
