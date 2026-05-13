@@ -149,10 +149,17 @@ export const RULES = [
 
 // Files whose name alone is a red flag when committed.
 export const RISKY_FILES = [
-  { re: /(^|\/)\.env(\.[\w-]+)?$/, allow: /\.(example|sample|template|dist|defaults)$/, why: '.env file' },
+  { re: /(^|\/)\.env(\.[\w-]+)?$/, allow: /\.(example|sample|template|dist|defaults|schema|vault)$/, why: '.env file' },
+  { re: /(^|\/)[\w-]+\.env$/, allow: /(^|\/)(example|sample|template)[\w-]*\.env$/, why: '.env file' },
   { re: /(^|\/)id_(rsa|dsa|ecdsa|ed25519)$/, why: 'SSH private key' },
-  { re: /\.(pem|p12|pfx|keystore|jks)$/, why: 'key/certificate store' },
+  { re: /\.(pem|p12|pfx|keystore|jks|kdbx|ovpn)$/, why: 'key/certificate store' },
+  { re: /(^|\/)[\w.-]*(private|server|tls|ssl|signing)[\w.-]*\.key$/, why: 'private key file' },
   { re: /(^|\/)credentials\.json$/, why: 'credentials file' },
+  { re: /(^|\/)\.aws\/credentials$/, why: 'AWS credentials file' },
+  { re: /(^|\/)\.docker\/config\.json$/, why: 'Docker auth config' },
+  { re: /(^|\/)\.(pgpass|netrc|git-credentials|htpasswd|pypirc)$/, why: 'credentials file' },
+  { re: /-firebase-adminsdk-[\w-]+\.json$/, why: 'Firebase service account key' },
+  { re: /(^|\/)terraform\.tfstate(\.backup)?$/, why: 'Terraform state (contains secrets in plain text)' },
 ];
 
 // Documentation keys (AKIAIOSFODNN7EXAMPLE) and filler. Real keys are random

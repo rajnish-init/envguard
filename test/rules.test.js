@@ -125,3 +125,13 @@ test('generic-secret covers refresh tokens, signing and encryption keys', () => 
   assert.deepEqual(rulesFor('const signingKey = "Zr8pQ2mL9xVt4Kw7Yb3";'), ['generic-secret']);
   assert.deepEqual(rulesFor('ENCRYPTION_KEY: "Zr8pQ2mL9xVt4Kw7Yb3"'), ['generic-secret']);
 });
+
+test('riskyFile covers credential stores beyond .env', () => {
+  for (const f of ['.pgpass', 'home/.netrc', '.git-credentials', 'infra/terraform.tfstate', 'certs/server.key',
+    'myapp-firebase-adminsdk-abc12-0123456789.json', '.aws/credentials', 'vpn/office.ovpn', 'docker/prod.env', '.env.keys']) {
+    assert.ok(riskyFile(f), f);
+  }
+  for (const f of ['slides/deck.key', 'docker/example.env', '.env.schema', '.env.vault', 'src/env.ts', 'terraform.tf']) {
+    assert.equal(riskyFile(f), null, f);
+  }
+});
