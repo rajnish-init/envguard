@@ -43,6 +43,15 @@ export const RULES = [
   { id: 'mailgun-key', description: 'Mailgun API key', regex: /\b(key-[0-9a-zA-Z]{32})\b/g },
   { id: 'mailchimp-key', description: 'Mailchimp API key', regex: /\b([0-9a-f]{32}-us[0-9]{1,2})\b/g },
   { id: 'telegram-bot-token', description: 'Telegram bot token', regex: /\b(\d{8,10}:AA[A-Za-z0-9_-]{33})(?![A-Za-z0-9_-])/g },
+  { id: 'stripe-webhook-secret', description: 'Stripe webhook signing secret', regex: /\b(whsec_[A-Za-z0-9]{32,})\b/g },
+  { id: 'shopify-token', description: 'Shopify access token', regex: /\b(shp(?:at|ca|pa|ss)_[a-fA-F0-9]{32})\b/g },
+  { id: 'square-token', description: 'Square access token', regex: /\b((?:EAAA|sq0atp-)[A-Za-z0-9_-]{22,60})\b/g },
+  { id: 'square-secret', description: 'Square OAuth secret', regex: /\b(sq0csp-[A-Za-z0-9_-]{43})\b/g },
+  {
+    id: 'braintree-token',
+    description: 'Braintree/PayPal access token',
+    regex: /\b(access_token\$production\$[a-z0-9]{16}\$[a-f0-9]{32})\b/g,
+  },
   {
     id: 'generic-secret',
     description: 'Hardcoded secret assignment',

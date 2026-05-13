@@ -19,6 +19,11 @@ const CASES = [
   ['mailgun-key', `auth=("api", "key-${gen(32)}")`],
   ['mailchimp-key', `MAILCHIMP=${gen(32, 'hex')}-us21`],
   ['telegram-bot-token', `bot = Bot("${gen(9, '0123456789')}:AA${gen(33, 'b64url')}")`],
+  ['stripe-webhook-secret', `STRIPE_WEBHOOK_SECRET=whsec_${gen(32)}`],
+  ['shopify-token', `X-Shopify-Access-Token: shpat_${gen(32, 'hex')}`],
+  ['square-token', `SQUARE_ACCESS_TOKEN=EAAA${gen(60, 'b64url')}`],
+  ['square-secret', `secret = "sq0csp-${gen(43, 'b64url')}"`],
+  ['braintree-token', `token = "access_token$production$${gen(16, 'lower')}$${gen(32, 'hex')}"`],
 ];
 
 for (const [rule, line] of CASES) {
