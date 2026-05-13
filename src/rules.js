@@ -24,6 +24,16 @@ export const RULES = [
     regex: /\b((?:glpat|glptt|gldt|glrt|glcbt|gloas|glsoat|glft)-[A-Za-z0-9_-]{20,})/g,
   },
   {
+    id: 'slack-webhook',
+    description: 'Slack incoming webhook URL',
+    regex: /(https:\/\/hooks\.slack\.com\/(?:services|workflows|triggers)\/[A-Za-z0-9+/_-]{20,})/g,
+  },
+  {
+    id: 'discord-webhook',
+    description: 'Discord webhook URL',
+    regex: /(https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d{15,20}\/[A-Za-z0-9_-]{60,})/g,
+  },
+  {
     id: 'generic-secret',
     description: 'Hardcoded secret assignment',
     // SECRET_KEY = "..." / password: '...' / "apiKey": "..."
