@@ -91,6 +91,21 @@ export const RULES = [
   { id: 'grafana-token', description: 'Grafana service account token', regex: /\b(glsa_[A-Za-z0-9]{32}_[a-f0-9]{8})\b/g },
   { id: 'newrelic-key', description: 'New Relic user API key', regex: /\b(NRAK-[A-Z0-9]{27})\b/g },
   {
+    id: 'jwt',
+    description: 'JSON Web Token',
+    regex: /\b(eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{16,})/g,
+    // Only real JWTs: the header must decode to JSON naming a signing algorithm.
+    // Unsigned (alg "none") tokens carry no secret.
+    check: ([, token]) => {
+      try {
+        const header = JSON.parse(Buffer.from(token.split('.')[0], 'base64url').toString('utf8'));
+        return typeof header.alg === 'string' && header.alg.toLowerCase() !== 'none';
+      } catch {
+        return false;
+      }
+    },
+  },
+  {
     id: 'url-credentials',
     description: 'Password in connection URL',
     // postgres://user:pass@host, https://user:token@git.example.com, ...

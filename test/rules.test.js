@@ -84,3 +84,12 @@ test('url-credentials skips local, templated and placeholder passwords', () => {
   assert.deepEqual(rulesFor(`REDIS_URL=rediss://:${pw}@cache.internal.net:6380`), ['url-credentials']);
   assert.deepEqual(rulesFor('https://user:pass@example.com/'), []);
 });
+
+test('jwt requires a decodable signed header', () => {
+  const b64 = (o) => Buffer.from(JSON.stringify(o)).toString('base64url');
+  const payload = b64({ role: 'service_role', iss: 'supabase', iat: 1700000000 });
+  const sig = 'Qm9' + 'yZWQgb2YgdGhpcyB5ZXQ_x';
+  assert.deepEqual(rulesFor(`SUPABASE_KEY=${b64({ alg: 'HS256', typ: 'JWT' })}.${payload}.${sig}`), ['jwt']);
+  assert.deepEqual(rulesFor(`t=${b64({ alg: 'none' })}.${payload}.${sig}`), []);
+  assert.deepEqual(rulesFor(`t=eyJ${'notbase64json'}.eyJ${'alsonotjson'}.${sig}`), []);
+});
