@@ -40,3 +40,20 @@ test('text output includes line and column', async () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('NO_COLOR and FORCE_COLOR control ANSI output', async () => {
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const dir = mkdtempSync(join(tmpdir(), 'envguard-cli-'));
+  try {
+    const base = { ...process.env };
+    delete base.NO_COLOR;
+    delete base.FORCE_COLOR;
+    assert.doesNotMatch(run(['scan', dir], { env: base }).stdout, /\x1b\[/, 'piped output is plain');
+    assert.match(run(['scan', dir], { env: { ...base, FORCE_COLOR: '1' } }).stdout, /\x1b\[32m/);
+    assert.doesNotMatch(run(['scan', dir], { env: { ...base, FORCE_COLOR: '1', NO_COLOR: '1' } }).stdout, /\x1b\[/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

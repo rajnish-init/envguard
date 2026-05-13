@@ -48,7 +48,12 @@ const { values, positionals } = parsed;
 
 const [cmd, dirArg] = positionals;
 const root = resolve(dirArg || '.');
-const useColor = process.stdout.isTTY && !values.json;
+// https://no-color.org and https://force-color.org
+const env = process.env;
+const useColor =
+  !values.json &&
+  !('NO_COLOR' in env && env.NO_COLOR !== '') &&
+  (('FORCE_COLOR' in env && env.FORCE_COLOR !== '0') || (process.stdout.isTTY && env.TERM !== 'dumb'));
 const c = (code, s) => (useColor ? `\x1b[${code}m${s}\x1b[0m` : s);
 
 if (values.help || !cmd) {
