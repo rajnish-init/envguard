@@ -34,6 +34,17 @@ const CASES = [
   ['heroku-key', `HEROKU_API_KEY=HRKU-AA${gen(58, 'b64url')}`],
   ['docker-hub-token', `echo dckr_pat_${gen(27, 'b64url')} | docker login -u me --password-stdin`],
   ['supabase-key', `SUPABASE_ACCESS_TOKEN=sbp_${gen(40, 'hex')}`],
+  ['linear-key', `LINEAR_API_KEY=lin_api_${gen(40)}`],
+  ['notion-token', `NOTION_TOKEN=ntn_${gen(46)}`],
+  ['postman-key', `x-api-key: PMAK-${gen(24, 'hex')}-${gen(34, 'hex')}`],
+  ['atlassian-token', `JIRA_TOKEN=ATATT3${gen(186, 'b64url')}`],
+  ['doppler-token', `DOPPLER_TOKEN=dp.st.${gen(43)}`],
+  ['sentry-token', `SENTRY_AUTH_TOKEN=sntrys_${gen(120, 'b64url')}`],
+  ['pypi-token', `password = pypi-AgEIcHlwaS5vcmc${gen(70, 'b64url')}`],
+  ['figma-token', `FIGMA_TOKEN=figd_${gen(40, 'b64url')}`],
+  ['databricks-token', `DATABRICKS_TOKEN=dapi${gen(32, 'hex')}`],
+  ['grafana-token', `GRAFANA_TOKEN=glsa_${gen(32)}_${gen(8, 'hex')}`],
+  ['newrelic-key', `NEW_RELIC_API_KEY=NRAK-${gen(27, 'upper')}`],
 ];
 
 for (const [rule, line] of CASES) {
