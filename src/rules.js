@@ -192,13 +192,18 @@ export function redact(secret) {
 }
 
 /** Scan one line of text. Returns [{ rule, description, secret, column }] */
-export function scanLine(line, { specificOnly = false } = {}) {
+/**
+ * options.rules: rule list to use (default RULES)
+ * options.allowlist: regexes; a secret matching any of them is not reported
+ * options.specificOnly: skip generic rules
+ */
+export function scanLine(line, { specificOnly = false, rules = RULES, allowlist = [] } = {}) {
   // "envguard:allow" silences the line; "envguard:allow=rule-a,rule-b" only those rules
   const allow = /envguard:allow(?:=([\w,-]+))?/.exec(line);
   if (allow && !allow[1]) return [];
   const allowed = new Set(allow ? allow[1].split(',') : []);
   const hits = [];
-  for (const rule of RULES) {
+  for (const rule of rules) {
     if (allowed.has(rule.id)) continue;
     if (specificOnly && rule.generic) continue;
     rule.regex.lastIndex = 0;
@@ -207,6 +212,7 @@ export function scanLine(line, { specificOnly = false } = {}) {
       const secret = m[rule.group ?? 1];
       if (!secret || (rule.check && !rule.check(m))) continue;
       if (rule.exclude?.test(secret)) continue;
+      if (allowlist.some((re) => re.test(secret))) continue;
       if (PLACEHOLDER.test(secret) || STOPWORDS.test(secret)) continue;
       if (rule.minEntropy && shannonEntropy(secret) < rule.minEntropy) continue;
       if (rule.generic && WORDY.test(secret)) continue;
@@ -222,14 +228,14 @@ export function scanLine(line, { specificOnly = false } = {}) {
     .map(({ generic, ...h }) => h);
 }
 
-export function scanText(text, file) {
+export function scanText(text, file, options = {}) {
   const findings = [];
   const lines = text.split(/\r?\n/);
   lines.forEach((line, i) => {
     // Minified bundles and one-line JSON: provider keys are still worth finding,
     // but generic key=value matching there is mostly noise.
     const specificOnly = line.length > 5000;
-    for (const h of scanLine(line, { specificOnly })) findings.push({ file, line: i + 1, ...h });
+    for (const h of scanLine(line, { ...options, specificOnly })) findings.push({ file, line: i + 1, ...h });
   });
   return findings;
 }

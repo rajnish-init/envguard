@@ -68,17 +68,26 @@ function looksBinary(text) {
   return text.slice(0, 8000).includes('\u0000');
 }
 
-function scanContent(path, text, ignored) {
+/**
+ * Per-scan settings: which paths are ignored and how lines are matched.
+ * Callers may pass their own (tests, the CLI with --config); otherwise it is
+ * built from the repository's .envguardignore.
+ */
+export function scanContext(root, ctx = {}) {
+  return { ignored: loadIgnore(root), match: {}, ...ctx };
+}
+
+function scanContent(path, text, { ignored, match }) {
   if (ignored(path)) return [];
   const out = [];
   const why = riskyFile(path);
   if (why) out.push({ file: path, line: 0, rule: 'risky-file', description: `${why} should not be committed`, secret: '' });
-  if (text && !looksBinary(text)) out.push(...scanText(text, path));
+  if (text && !looksBinary(text)) out.push(...scanText(text, path, match));
   return out;
 }
 
 /** Scan files in the working tree. In a git repo only tracked + untracked-not-ignored files. */
-export function scanWorkingTree(dir) {
+export function scanWorkingTree(dir, options = {}) {
   let root = dir;
   let files;
   if (isGitRepo(dir)) {
@@ -90,7 +99,7 @@ export function scanWorkingTree(dir) {
   } else {
     files = walk(root).map((f) => toPosix(relative(root, f)));
   }
-  const ignored = loadIgnore(root);
+  const ctx = scanContext(root, options);
   const findings = [];
   for (const f of files) {
     if (BINARY_EXT.test(f)) continue;
@@ -99,7 +108,7 @@ export function scanWorkingTree(dir) {
     // lstat: git stores a symlink as its target path, so don't follow it out of the repo
     const st = lstatSync(abs);
     if (!st.isFile() || st.size > MAX_BYTES) continue;
-    findings.push(...scanContent(f, readFileSync(abs, 'utf8'), ignored));
+    findings.push(...scanContent(f, readFileSync(abs, 'utf8'), ctx));
   }
   return findings;
 }
@@ -109,9 +118,9 @@ export function scanWorkingTree(dir) {
  * Only added lines are checked, so a secret that is already committed doesn't
  * block every later commit to that file (`envguard history` reports those).
  */
-export function scanStaged(dir) {
+export function scanStaged(dir, options = {}) {
   const root = repoRoot(dir);
-  const ignored = loadIgnore(root);
+  const { ignored, match } = scanContext(root, options);
   const findings = [];
   const names = git(root, ['diff', '--cached', '--name-only', '--diff-filter=ACMR', '-z']).split('\0').filter(Boolean);
   for (const file of names) {
@@ -122,7 +131,7 @@ export function scanStaged(dir) {
   const parser = createDiffParser({
     onAdded(file, text, line) {
       if (ignored(file) || BINARY_EXT.test(file)) return;
-      for (const h of scanText(text, file)) findings.push({ ...h, line });
+      for (const h of scanText(text, file, match)) findings.push({ ...h, line });
     },
   });
   for (const raw of diff.split('\n')) parser.push(raw);
@@ -133,9 +142,9 @@ export function scanStaged(dir) {
  * Scan every line ever added in any commit on any branch.
  * Reports the commit that introduced each secret, so you know what to rotate.
  */
-export async function scanHistory(dir) {
+export async function scanHistory(dir, options = {}) {
   const root = repoRoot(dir);
-  const ignored = loadIgnore(root);
+  const { ignored, match } = scanContext(root, options);
   const log = gitLines(root, ['log', '--all', '-p', ...DIFF_FLAGS, '--format=__COMMIT__ %H %ad %an', '--date=short']);
   // key -> finding; git log is newest-first, so re-sightings move the finding back
   // to an older commit until it rests on the one that introduced it
@@ -151,7 +160,7 @@ export async function scanHistory(dir) {
     },
     onAdded(file, text, line) {
       if (ignored(file)) return;
-      for (const f of scanText(text, file)) {
+      for (const f of scanText(text, file, match)) {
         const key = `${f.rule}:${f.secret}`;
         if (byKey.has(key)) Object.assign(byKey.get(key), { file, line, commit });
         else byKey.set(key, { ...f, line, commit });
