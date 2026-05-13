@@ -45,6 +45,10 @@ const CASES = [
   ['databricks-token', `DATABRICKS_TOKEN=dapi${gen(32, 'hex')}`],
   ['grafana-token', `GRAFANA_TOKEN=glsa_${gen(32)}_${gen(8, 'hex')}`],
   ['newrelic-key', `NEW_RELIC_API_KEY=NRAK-${gen(27, 'upper')}`],
+  ['private-key', '-----BEGIN ' + 'ENCRYPTED PRIVATE KEY-----'],
+  ['private-key', '"-----BEGIN ' + 'PRIVATE KEY-----\\nMIIEvQIBADANBg..."'],
+  ['putty-key', 'PuTTY-User-' + 'Key-File-3: ssh-ed25519'],
+  ['age-key', `AGE-SECRET-` + `KEY-1${gen(58, 'upper')}`],
 ];
 
 for (const [rule, line] of CASES) {

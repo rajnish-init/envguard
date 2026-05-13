@@ -16,7 +16,13 @@ export const RULES = [
     regex: /:_(?:authToken|auth|password)\s*=\s*["']?([^\s"'$][^\s"']{15,})/g,
   },
   { id: 'google-api-key', description: 'Google API key', regex: /\b(AIza[0-9A-Za-z_-]{35})\b/g },
-  { id: 'private-key', description: 'Private key block', regex: /(-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY(?: BLOCK)?-----)/g },
+  {
+    id: 'private-key',
+    description: 'Private key block',
+    regex: /(-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP |ENCRYPTED |SSH2 ENCRYPTED )?PRIVATE KEY(?: BLOCK)?-----)/g,
+  },
+  { id: 'putty-key', description: 'PuTTY private key', regex: /^(PuTTY-User-Key-File-\d: [\w-]+)/g },
+  { id: 'age-key', description: 'age secret key', regex: /\b(AGE-SECRET-KEY-1[0-9A-Z]{58})\b/g },
   {
     id: 'gitlab-token',
     description: 'GitLab token',
