@@ -33,6 +33,11 @@ export const RULES = [
     description: 'Discord webhook URL',
     regex: /(https:\/\/(?:ptb\.|canary\.)?discord(?:app)?\.com\/api\/webhooks\/\d{15,20}\/[A-Za-z0-9_-]{60,})/g,
   },
+  { id: 'huggingface-token', description: 'Hugging Face token', regex: /\b(hf_[A-Za-z]{34,40})\b/g },
+  { id: 'groq-key', description: 'Groq API key', regex: /\b(gsk_[A-Za-z0-9]{52})\b/g },
+  { id: 'replicate-token', description: 'Replicate API token', regex: /\b(r8_[A-Za-z0-9]{37})\b/g },
+  { id: 'xai-key', description: 'xAI API key', regex: /\b(xai-[A-Za-z0-9]{80})\b/g },
+  { id: 'perplexity-key', description: 'Perplexity API key', regex: /\b(pplx-[A-Za-z0-9]{48})\b/g },
   {
     id: 'generic-secret',
     description: 'Hardcoded secret assignment',
