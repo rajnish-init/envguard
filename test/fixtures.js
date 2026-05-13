@@ -9,3 +9,26 @@ export const FAKE = {
   google: 'AIza' + 'SyD8kq2Lm9Np4Rt6Vw1Yb3Cd5Fg7Hj0Kl2M',
   npm: 'npm' + '_' + 'Qw7Er9Ty2Ui4Op6As8Df1Gh3Jk5Lz0Xc2Vb4',
 };
+
+// Deterministic pseudo-random strings for building fake keys of any shape.
+let seed = 0x2545f491;
+const ALPHA = {
+  alnum: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789',
+  hex: '0123456789abcdef',
+  upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789',
+  lower: 'abcdefghijklmnopqrstuvwxyz0123456789',
+  b64url: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_',
+  b64: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/',
+  letters: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',
+};
+export function gen(len, alphabet = 'alnum') {
+  const chars = ALPHA[alphabet] ?? alphabet;
+  let s = '';
+  for (let i = 0; i < len; i++) {
+    seed ^= seed << 13;
+    seed ^= seed >>> 17;
+    seed ^= seed << 5;
+    s += chars[(seed >>> 0) % chars.length];
+  }
+  return s;
+}

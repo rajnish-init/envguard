@@ -18,6 +18,12 @@ export const RULES = [
   { id: 'google-api-key', description: 'Google API key', regex: /\b(AIza[0-9A-Za-z_-]{35})\b/g },
   { id: 'private-key', description: 'Private key block', regex: /(-----BEGIN (?:RSA |EC |OPENSSH |DSA |PGP )?PRIVATE KEY(?: BLOCK)?-----)/g },
   {
+    id: 'gitlab-token',
+    description: 'GitLab token',
+    // personal, pipeline trigger, deploy, runner, CI build, OAuth app and service account tokens
+    regex: /\b((?:glpat|glptt|gldt|glrt|glcbt|gloas|glsoat|glft)-[A-Za-z0-9_-]{20,})/g,
+  },
+  {
     id: 'generic-secret',
     description: 'Hardcoded secret assignment',
     // SECRET_KEY = "..." / password: '...' / "apiKey": "..."
