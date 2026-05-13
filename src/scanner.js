@@ -4,6 +4,9 @@ import { readFileSync, existsSync, lstatSync, readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { scanText, riskyFile } from './rules.js';
 import { createDiffParser } from './diff.js';
+import { loadIgnore } from './ignore.js';
+
+export { loadIgnore, globToRegex } from './ignore.js';
 
 const MAX_BYTES = 1_000_000;
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.next', 'vendor', '__pycache__', '.venv']);
@@ -63,33 +66,6 @@ export function repoRoot(cwd) {
 
 function looksBinary(text) {
   return text.slice(0, 8000).includes('\u0000');
-}
-
-/** Load .envguardignore: one glob-ish pattern per line (* and ** supported). */
-export function loadIgnore(root) {
-  const f = join(root, '.envguardignore');
-  if (!existsSync(f)) return () => false;
-  const pats = readFileSync(f, 'utf8')
-    .split('\n')
-    .map((l) => l.trim())
-    .filter((l) => l && !l.startsWith('#'))
-    .map(globToRegex);
-  return (path) => pats.some((re) => re.test(path));
-}
-
-export function globToRegex(glob) {
-  let re = '';
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob[i];
-    if (c === '*' && glob[i + 1] === '*') {
-      re += '.*';
-      i++;
-      if (glob[i + 1] === '/') i++;
-    } else if (c === '*') re += '[^/]*';
-    else if (c === '?') re += '[^/]';
-    else re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
-  }
-  return new RegExp(`(^|/)${re}$`);
 }
 
 function scanContent(path, text, ignored) {
