@@ -38,6 +38,11 @@ export const RULES = [
   { id: 'replicate-token', description: 'Replicate API token', regex: /\b(r8_[A-Za-z0-9]{37})\b/g },
   { id: 'xai-key', description: 'xAI API key', regex: /\b(xai-[A-Za-z0-9]{80})\b/g },
   { id: 'perplexity-key', description: 'Perplexity API key', regex: /\b(pplx-[A-Za-z0-9]{48})\b/g },
+  { id: 'sendgrid-key', description: 'SendGrid API key', regex: /\b(SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43})\b/g },
+  { id: 'twilio-key', description: 'Twilio API key', regex: /\b(SK[0-9a-fA-F]{32})\b/g },
+  { id: 'mailgun-key', description: 'Mailgun API key', regex: /\b(key-[0-9a-zA-Z]{32})\b/g },
+  { id: 'mailchimp-key', description: 'Mailchimp API key', regex: /\b([0-9a-f]{32}-us[0-9]{1,2})\b/g },
+  { id: 'telegram-bot-token', description: 'Telegram bot token', regex: /\b(\d{8,10}:AA[A-Za-z0-9_-]{33})(?![A-Za-z0-9_-])/g },
   {
     id: 'generic-secret',
     description: 'Hardcoded secret assignment',

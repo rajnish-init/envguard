@@ -14,6 +14,11 @@ const CASES = [
   ['replicate-token', `REPLICATE_API_TOKEN=r8_${gen(37)}`],
   ['xai-key', `client = Client(api_key="xai-${gen(80)}")`],
   ['perplexity-key', `PPLX=pplx-${gen(48)}`],
+  ['sendgrid-key', `SENDGRID_API_KEY=SG.${gen(22, 'b64url')}.${gen(43, 'b64url')}`],
+  ['twilio-key', `twilio_key = "SK${gen(32, 'hex')}"`],
+  ['mailgun-key', `auth=("api", "key-${gen(32)}")`],
+  ['mailchimp-key', `MAILCHIMP=${gen(32, 'hex')}-us21`],
+  ['telegram-bot-token', `bot = Bot("${gen(9, '0123456789')}:AA${gen(33, 'b64url')}")`],
 ];
 
 for (const [rule, line] of CASES) {
