@@ -32,6 +32,7 @@ Options:
   --baseline <file>         baseline file (default: .envguard-baseline.json in the repo root)
   --no-baseline             report everything, including baselined findings
   --append                  install: add envguard to an existing pre-commit hook
+  --range <a..b>            history: only scan these commits (e.g. origin/main..HEAD)
   -v, --version             print the version
   -h, --help                show this help
 
@@ -66,6 +67,7 @@ export async function main(argv, io = {}) {
         baseline: { type: 'string' },
         'no-baseline': { type: 'boolean' },
         append: { type: 'boolean' },
+        range: { type: 'string' },
       },
     }));
   } catch (e) {
@@ -112,7 +114,7 @@ export async function main(argv, io = {}) {
   }
 
   const stats = {};
-  const opts = { configPath: values.config, stats };
+  const opts = { configPath: values.config, stats, range: values.range };
   let findings;
   if (cmd === 'scan') findings = scanWorkingTree(root, opts);
   else if (cmd === 'staged') {

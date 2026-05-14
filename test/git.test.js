@@ -236,3 +236,17 @@ test('install writes to .husky/pre-commit when husky manages hooks', () => {
   spawnSync(process.execPath, [BIN, 'uninstall'], { cwd: dir });
   assert.equal(readFileSync(join(dir, '.husky/pre-commit'), 'utf8'), 'npm test\n');
 });
+
+test('scanHistory with a range only sees those commits', async () => {
+  writeFileSync(join(dir, 'old.txt'), `${FAKE.github}\n`);
+  git('add', '.');
+  git('commit', '-q', '-m', 'old');
+  const base = git('rev-parse', 'HEAD').trim();
+  writeFileSync(join(dir, 'new.txt'), `${FAKE.openai}\n`);
+  git('add', '.');
+  git('commit', '-q', '-m', 'new');
+  const f = await scanHistory(dir, { range: `${base}..HEAD` });
+  assert.deepEqual(f.map((x) => x.file), ['new.txt']);
+  await assert.rejects(scanHistory(dir, { range: '--output=/tmp/x' }), /invalid commit range/);
+  await assert.rejects(scanHistory(dir, { range: 'nope..HEAD' }), /git log failed/);
+});

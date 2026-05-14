@@ -149,13 +149,19 @@ export function scanStaged(dir, options = {}) {
 }
 
 /**
- * Scan every line ever added in any commit on any branch.
+ * Scan every line ever added in any commit on any branch (or in options.range).
  * Reports the commit that introduced each secret, so you know what to rotate.
  */
 export async function scanHistory(dir, options = {}) {
   const root = repoRoot(dir);
   const { ignored, match, checkFiles } = scanContext(root, options);
-  const log = gitLines(root, ['log', '--all', '-p', ...DIFF_FLAGS, '--format=__COMMIT__ %H %ad %an', '--date=short']);
+  // options.range: 'origin/main..HEAD' etc. Default: every commit on every ref.
+  const { range } = options;
+  if (range !== undefined && (typeof range !== 'string' || !range || range.startsWith('-'))) {
+    throw new Error(`invalid commit range: ${range}`);
+  }
+  const revs = range ? [range] : ['--all'];
+  const log = gitLines(root, ['log', ...revs, '-p', ...DIFF_FLAGS, '--format=__COMMIT__ %H %ad %an', '--date=short', '--']);
   // key -> finding; git log is newest-first, so re-sightings move the finding back
   // to an older commit until it rests on the one that introduced it
   const byKey = new Map();
