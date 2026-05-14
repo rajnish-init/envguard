@@ -4,7 +4,7 @@
   "description": "Catch API keys and .env files before they reach git, and find the ones already in your history.",
   "type": "module",
   "bin": { "envguard": "bin/envguard.js" },
-  "exports": "./src/scanner.js",
+  "exports": { ".": "./src/index.js", "./package.json": "./package.json" },
   "files": ["bin/", "src/", "README.md", "LICENSE"],
   "scripts": {
     "test": "node --test test/"
