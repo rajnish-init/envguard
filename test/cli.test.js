@@ -145,3 +145,12 @@ test('envguard finds nothing in its own source', async () => {
   const r = await cli(['scan', repo]);
   assert.equal(r.code, 0, r.stdout);
 });
+
+test('scan accepts several paths, including single files', async () => {
+  writeFileSync(join(dir, 'a.js'), `k = "${FAKE.github}"\n`);
+  writeFileSync(join(dir, 'b.js'), `k = "${FAKE.openai}"\n`);
+  writeFileSync(join(dir, 'c.js'), `k = "${FAKE.stripe}"\n`);
+  const r = await cli(['scan', join(dir, 'a.js'), join(dir, 'c.js'), '--json']);
+  assert.deepEqual(JSON.parse(r.stdout).map((f) => f.file), ['a.js', 'c.js']);
+  await assert.rejects(cli(['history', dir, dir]), /too many arguments/);
+});

@@ -276,3 +276,9 @@ test('pre-push hook blocks pushing a commit that contains a secret', () => {
     rmSync(remote, { recursive: true, force: true });
   }
 });
+
+test('scanning a single file in a repo reports its repo-relative path', () => {
+  fs.mkdirSync(join(dir, 'src'));
+  writeFileSync(join(dir, 'src/a.js'), `k = "${FAKE.github}"\n`);
+  assert.deepEqual(scanWorkingTree(join(dir, 'src/a.js')).map((f) => f.file), ['src/a.js']);
+});

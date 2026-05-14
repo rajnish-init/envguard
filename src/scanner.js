@@ -1,7 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { StringDecoder } from 'node:string_decoder';
 import { readFileSync, existsSync, lstatSync, readdirSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
+import { basename, dirname, join, relative, sep } from 'node:path';
 import { scanText, riskyFile } from './rules.js';
 import { createDiffParser } from './diff.js';
 import { loadIgnore, parseIgnore } from './ignore.js';
@@ -95,10 +95,22 @@ function scanContent(path, text, { ignored, match, checkFiles }) {
 }
 
 /** Scan files in the working tree. In a git repo only tracked + untracked-not-ignored files. */
-export function scanWorkingTree(dir, options = {}) {
+export function scanWorkingTree(target, options = {}) {
+  if (!existsSync(target)) throw new Error(`no such file or directory: ${target}`);
+  const single = lstatSync(target).isFile();
+  const dir = single ? dirname(target) : target;
   let root = dir;
   let files;
-  if (isGitRepo(dir)) {
+  if (single) {
+    // An explicitly named file is scanned even if .gitignore'd (pre-commit
+    // frameworks pass exactly the files they want checked).
+    let prefix = '';
+    if (isGitRepo(dir)) {
+      prefix = git(dir, ['rev-parse', '--show-prefix']).trim();
+      root = repoRoot(dir);
+    }
+    files = [prefix + basename(target)];
+  } else if (isGitRepo(dir)) {
     // Work from the top level so paths and .envguardignore are repo-relative,
     // even when scanning a subdirectory.
     root = repoRoot(dir);

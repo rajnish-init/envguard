@@ -16,7 +16,7 @@ export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import
 export const HELP = `envguard - keep API keys and .env files out of git
 
 Usage:
-  envguard scan [dir]       scan files in the working tree (default: .)
+  envguard scan [path...]   scan files in the working tree (default: .); paths may be files
   envguard staged           scan staged changes (what the pre-commit hook runs)
   envguard history [dir]    scan every commit on every branch for leaked secrets
   envguard install [dir]    install the git pre-commit hook (--pre-push: also a pre-push hook)
@@ -80,8 +80,9 @@ export async function main(argv, io = {}) {
   if (!['text', 'json', 'sarif'].includes(format)) throw new UsageError(`unknown format "${format}" (expected text, json or sarif)`);
   if (format === 'json') values.json = true;
 
-  const [cmd, dirArg] = positionals;
+  const [cmd, dirArg, ...morePaths] = positionals;
   const root = resolve(dirArg || '.');
+  if (morePaths.length && cmd !== 'scan') throw new UsageError(`too many arguments for "${cmd}"`);
 
   if (values.version) {
     out(`${VERSION}\n`);
@@ -118,7 +119,10 @@ export async function main(argv, io = {}) {
   const stats = {};
   const opts = { configPath: values.config, stats, range: values.range };
   let findings;
-  if (cmd === 'scan') findings = scanWorkingTree(root, opts);
+  if (cmd === 'scan') {
+    findings = [];
+    for (const p of [root, ...morePaths.map((x) => resolve(x))]) findings.push(...scanWorkingTree(p, opts));
+  }
   else if (cmd === 'staged') {
     needGit();
     findings = scanStaged(root, opts);
