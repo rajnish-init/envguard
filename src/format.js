@@ -72,9 +72,14 @@ export function formatSarif(findings, { version = '0.0.0', rules = [] } = {}) {
   );
 }
 
-export function formatText(findings, { cmd, show = false, color = false } = {}) {
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+export function formatText(findings, { cmd, show = false, color = false, stats = {} } = {}) {
   const p = painter(color);
-  if (!findings.length) return p.green(`envguard: no secrets found (${cmd})`) + '\n';
+  if (!findings.length) {
+    const what = stats.commits !== undefined ? plural(stats.commits, 'commit') : stats.files !== undefined ? plural(stats.files, cmd === 'staged' ? 'staged file' : 'file') : null;
+    return p.green(`envguard: no secrets found${what ? ` in ${what}` : ''} (${cmd})`) + '\n';
+  }
 
   const out = [p.red(`envguard: ${findings.length} potential secret${findings.length > 1 ? 's' : ''} found`), ''];
   for (const f of findings) {

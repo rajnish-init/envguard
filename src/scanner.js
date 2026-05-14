@@ -117,6 +117,7 @@ export function scanWorkingTree(dir, options = {}) {
     const st = lstatSync(abs);
     if (!st.isFile() || st.size > MAX_BYTES) continue;
     findings.push(...scanContent(f, readFileSync(abs, 'utf8'), ctx));
+    if (options.stats) options.stats.files = (options.stats.files ?? 0) + 1;
   }
   return findings;
 }
@@ -143,6 +144,7 @@ export function scanStaged(dir, options = {}) {
     },
   });
   for (const raw of diff.split('\n')) parser.push(raw);
+  if (options.stats) options.stats.files = names.length;
   return findings;
 }
 
@@ -180,6 +182,7 @@ export async function scanHistory(dir, options = {}) {
       const [, sha, date, ...author] = raw.split(' ');
       commit = { sha, date, author: author.join(' ') };
       diff.reset();
+      if (options.stats) options.stats.commits = (options.stats.commits ?? 0) + 1;
     } else {
       diff.push(raw);
     }

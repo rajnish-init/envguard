@@ -107,7 +107,8 @@ export async function main(argv, io = {}) {
     return 0;
   }
 
-  const opts = { configPath: values.config };
+  const stats = {};
+  const opts = { configPath: values.config, stats };
   let findings;
   if (cmd === 'scan') findings = scanWorkingTree(root, opts);
   else if (cmd === 'staged') {
@@ -154,6 +155,6 @@ export async function main(argv, io = {}) {
 
   if (format === 'sarif') out(formatSarif(findings, { version: VERSION, rules: RULES }));
   else if (format === 'json') out(formatJson(findings, { show: values.show }));
-  else out(formatText(findings, { cmd, show: values.show, color: colorEnabled(env, stdout.isTTY) }));
+  else out(formatText(findings, { cmd, stats, show: values.show, color: colorEnabled(env, stdout.isTTY) }));
   return findings.length ? 1 : 0;
 }

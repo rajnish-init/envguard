@@ -133,3 +133,9 @@ test('text output links to where leaked keys can be revoked', async () => {
   assert.match(r.stdout, /Revoke and reissue:\n  GitHub token: https:\/\/github\.com\/settings\/tokens\n/);
   assert.equal(r.stdout.match(/settings\/tokens/g).length, 1, 'listed once per rule');
 });
+
+test('a clean scan says how much was scanned', async () => {
+  writeFileSync(join(dir, 'a.js'), 'ok\n');
+  writeFileSync(join(dir, 'b.js'), 'ok\n');
+  assert.match((await cli(['scan', dir])).stdout, /no secrets found in 2 files \(scan\)/);
+});
