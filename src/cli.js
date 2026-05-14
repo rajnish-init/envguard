@@ -3,7 +3,7 @@ import { writeFileSync, existsSync, readFileSync, chmodSync, mkdirSync } from 'n
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanWorkingTree, scanStaged, scanHistory, isGitRepo, repoRoot, hooksDir, hookScript } from './scanner.js';
-import { colorEnabled, formatJson, formatText } from './format.js';
+import { colorEnabled, formatJson, formatSarif, formatText } from './format.js';
 import { loadConfig } from './config.js';
 import { RULES } from './rules.js';
 import { fingerprint, loadBaseline, writeBaseline, BASELINE_FILE } from './baseline.js';
@@ -23,7 +23,8 @@ Usage:
   envguard rules            list detection rules (ids work in config and envguard:allow=)
 
 Options:
-  --json                    machine-readable output
+  -f, --format <fmt>        text (default), json or sarif
+  --json                    same as --format json
   --show                    print secrets unredacted (careful)
   -c, --config <file>       config file (default: .envguard.json in the repo root)
   --baseline <file>         baseline file (default: .envguard-baseline.json in the repo root)
@@ -54,6 +55,7 @@ export async function main(argv, io = {}) {
       allowPositionals: true,
       options: {
         json: { type: 'boolean' },
+        format: { type: 'string', short: 'f' },
         show: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
@@ -65,6 +67,10 @@ export async function main(argv, io = {}) {
   } catch (e) {
     throw new UsageError(`${e.message}\nRun "envguard --help" for usage.`);
   }
+
+  const format = values.format ?? (values.json ? 'json' : 'text');
+  if (!['text', 'json', 'sarif'].includes(format)) throw new UsageError(`unknown format "${format}" (expected text, json or sarif)`);
+  if (format === 'json') values.json = true;
 
   const [cmd, dirArg] = positionals;
   const root = resolve(dirArg || '.');
@@ -146,7 +152,8 @@ export async function main(argv, io = {}) {
     findings = findings.filter((f) => !known.has(f.fingerprint));
   }
 
-  if (values.json) out(formatJson(findings, { show: values.show }));
+  if (format === 'sarif') out(formatSarif(findings, { version: VERSION, rules: RULES }));
+  else if (format === 'json') out(formatJson(findings, { show: values.show }));
   else out(formatText(findings, { cmd, show: values.show, color: colorEnabled(env, stdout.isTTY) }));
   return findings.length ? 1 : 0;
 }

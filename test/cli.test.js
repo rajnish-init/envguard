@@ -106,3 +106,23 @@ test('baseline suppresses known findings but not new ones', async () => {
   const all = await cli(['scan', dir, '--json', '--no-baseline']);
   assert.equal(JSON.parse(all.stdout).length, 2);
 });
+
+test('--format sarif produces a SARIF 2.1.0 log', async () => {
+  writeFileSync(join(dir, 'a b.js'), `\nk = "${FAKE.github}"\n`);
+  const r = await cli(['scan', dir, '--format', 'sarif']);
+  assert.equal(r.code, 1);
+  const log = JSON.parse(r.stdout);
+  assert.equal(log.version, '2.1.0');
+  const [run] = log.runs;
+  assert.deepEqual(run.tool.driver.rules.map((x) => x.id), ['github-token']);
+  const [res] = run.results;
+  assert.equal(res.ruleId, 'github-token');
+  assert.equal(res.locations[0].physicalLocation.artifactLocation.uri, 'a%20b.js');
+  assert.deepEqual(res.locations[0].physicalLocation.region, { startLine: 2, startColumn: 6 });
+  assert.ok(!r.stdout.includes(FAKE.github), 'SARIF never contains the raw secret');
+  assert.ok(res.partialFingerprints.envguard);
+});
+
+test('unknown --format is a usage error', async () => {
+  await assert.rejects(cli(['scan', dir, '--format', 'xml']), /unknown format "xml"/);
+});

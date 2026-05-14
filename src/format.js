@@ -18,6 +18,60 @@ export function formatJson(findings, { show = false } = {}) {
   return JSON.stringify(findings.map((f) => ({ ...f, secret: shown(f, show) })), null, 2) + '\n';
 }
 
+/** SARIF 2.1.0, for GitHub code scanning and other SARIF viewers. */
+export function formatSarif(findings, { version = '0.0.0', rules = [] } = {}) {
+  const used = new Map();
+  for (const f of findings) if (!used.has(f.rule)) used.set(f.rule, f.description);
+  const known = new Map(rules.map((r) => [r.id, r.description]));
+  const ids = [...used.keys()];
+  return (
+    JSON.stringify(
+      {
+        $schema: 'https://json.schemastore.org/sarif-2.1.0.json',
+        version: '2.1.0',
+        runs: [
+          {
+            tool: {
+              driver: {
+                name: 'envguard',
+                version,
+                informationUri: 'https://github.com/rajnish-init/envguard',
+                rules: ids.map((id) => ({
+                  id,
+                  shortDescription: { text: known.get(id) ?? used.get(id) },
+                  defaultConfiguration: { level: 'error' },
+                  properties: { tags: ['security', 'secret'] },
+                })),
+              },
+            },
+            results: findings.map((f) => ({
+              ruleId: f.rule,
+              ruleIndex: ids.indexOf(f.rule),
+              level: 'error',
+              message: {
+                text: f.commit
+                  ? `${f.description} (introduced in ${f.commit.sha.slice(0, 10)}). Rotate it: it stays in git history.`
+                  : `${f.description}${f.secret ? ` ${redact(f.secret)}` : ''}`,
+              },
+              locations: [
+                {
+                  physicalLocation: {
+                    artifactLocation: { uri: encodeURI(f.file) },
+                    region: { startLine: Math.max(1, f.line), ...(f.column ? { startColumn: f.column } : {}) },
+                  },
+                },
+              ],
+              partialFingerprints: { envguard: f.fingerprint },
+            })),
+          },
+        ],
+      },
+      null,
+      2,
+    ) + '\n'
+  );
+}
+
 export function formatText(findings, { cmd, show = false, color = false } = {}) {
   const p = painter(color);
   if (!findings.length) return p.green(`envguard: no secrets found (${cmd})`) + '\n';
