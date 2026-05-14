@@ -154,3 +154,13 @@ test('scan accepts several paths, including single files', async () => {
   assert.deepEqual(JSON.parse(r.stdout).map((f) => f.file), ['a.js', 'c.js']);
   await assert.rejects(cli(['history', dir, dir]), /too many arguments/);
 });
+
+test('--output writes the report to a file and prints a summary', async () => {
+  const { readFileSync } = await import('node:fs');
+  writeFileSync(join(dir, 'a.js'), `k = "${FAKE.github}"\n`);
+  const out = join(dir, 'report.sarif');
+  const r = await cli(['scan', join(dir, 'a.js'), '--format', 'sarif', '--output', out]);
+  assert.equal(r.code, 1);
+  assert.match(r.stdout, /1 potential secret found/);
+  assert.equal(JSON.parse(readFileSync(out, 'utf8')).runs[0].results.length, 1);
+});

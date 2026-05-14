@@ -1,5 +1,5 @@
 import { parseArgs } from 'node:util';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanWorkingTree, scanStaged, scanHistory, scanPush, isGitRepo, repoRoot } from './scanner.js';
@@ -28,6 +28,7 @@ Usage:
 Options:
   -f, --format <fmt>        text (default), json or sarif
   --json                    same as --format json
+  -o, --output <file>       write the report to a file (text summary still printed)
   --show                    print secrets unredacted (careful)
   -c, --config <file>       config file (default: .envguard.json in the repo root)
   --baseline <file>         baseline file (default: .envguard-baseline.json in the repo root)
@@ -61,6 +62,7 @@ export async function main(argv, io = {}) {
       options: {
         json: { type: 'boolean' },
         format: { type: 'string', short: 'f' },
+        output: { type: 'string', short: 'o' },
         show: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
@@ -172,8 +174,18 @@ export async function main(argv, io = {}) {
     findings = findings.filter((f) => !known.has(f.fingerprint));
   }
 
-  if (format === 'sarif') out(formatSarif(findings, { version: VERSION, rules: RULES }));
-  else if (format === 'json') out(formatJson(findings, { show: values.show }));
-  else out(formatText(findings, { cmd, stats, show: values.show, color: colorEnabled(env, stdout.isTTY) }));
+  const render = (fmt, color) =>
+    fmt === 'sarif'
+      ? formatSarif(findings, { version: VERSION, rules: RULES })
+      : fmt === 'json'
+        ? formatJson(findings, { show: values.show })
+        : formatText(findings, { cmd, stats, show: values.show, color });
+  if (values.output) {
+    // Report goes to the file; the terminal still gets the readable summary.
+    writeFileSync(resolve(values.output), render(format, false));
+    out(render('text', colorEnabled(env, stdout.isTTY)));
+  } else {
+    out(render(format, colorEnabled(env, stdout.isTTY)));
+  }
   return findings.length ? 1 : 0;
 }
