@@ -4,10 +4,15 @@
   "description": "Catch API keys and .env files before they reach git, and find the ones already in your history.",
   "type": "module",
   "bin": { "envguard": "bin/envguard.js" },
+  "exports": "./src/scanner.js",
+  "files": ["bin/", "src/", "README.md", "LICENSE"],
   "scripts": {
     "test": "node --test test/"
   },
   "engines": { "node": ">=20" },
-  "keywords": ["secrets", "git", "pre-commit", "security", "dotenv", "api-keys"],
+  "repository": { "type": "git", "url": "git+https://github.com/rajnish-init/envguard.git" },
+  "homepage": "https://github.com/rajnish-init/envguard#readme",
+  "bugs": "https://github.com/rajnish-init/envguard/issues",
+  "keywords": ["secrets", "git", "pre-commit", "security", "dotenv", "api-keys", "secret-scanning", "sarif"],
   "license": "MIT"
 }
