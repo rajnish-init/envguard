@@ -139,3 +139,9 @@ test('a clean scan says how much was scanned', async () => {
   writeFileSync(join(dir, 'b.js'), 'ok\n');
   assert.match((await cli(['scan', dir])).stdout, /no secrets found in 2 files \(scan\)/);
 });
+
+test('envguard finds nothing in its own source', async () => {
+  const repo = fileURLToPath(new URL('..', import.meta.url));
+  const r = await cli(['scan', repo]);
+  assert.equal(r.code, 0, r.stdout);
+});
