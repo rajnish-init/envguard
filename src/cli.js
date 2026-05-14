@@ -1,8 +1,9 @@
 import { parseArgs } from 'node:util';
-import { writeFileSync, existsSync, readFileSync, chmodSync, mkdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scanWorkingTree, scanStaged, scanHistory, isGitRepo, repoRoot, hooksDir, hookScript } from './scanner.js';
+import { scanWorkingTree, scanStaged, scanHistory, isGitRepo, repoRoot } from './scanner.js';
+import { installHook, uninstallHook } from './hooks.js';
 import { colorEnabled, formatJson, formatSarif, formatText } from './format.js';
 import { loadConfig } from './config.js';
 import { RULES } from './rules.js';
@@ -19,6 +20,7 @@ Usage:
   envguard staged           scan staged changes (what the pre-commit hook runs)
   envguard history [dir]    scan every commit on every branch for leaked secrets
   envguard install [dir]    install the git pre-commit hook
+  envguard uninstall [dir]  remove the hook (only if envguard installed it)
   envguard baseline [dir]   accept current findings (working tree + history) as known
   envguard rules            list detection rules (ids work in config and envguard:allow=)
 
@@ -128,18 +130,16 @@ export async function main(argv, io = {}) {
     return 0;
   } else if (cmd === 'install') {
     needGit();
-    const dir = hooksDir(root);
-    mkdirSync(dir, { recursive: true });
-    const hook = join(dir, 'pre-commit');
-    if (existsSync(hook) && !readFileSync(hook, 'utf8').includes('installed by envguard')) {
-      throw new UsageError(
-        `${hook} already exists and was not created by envguard. Add this line to it instead:\n` +
-          `  "${process.execPath}" "${BIN}" staged || exit 1`,
-      );
+    try {
+      out(`installed pre-commit hook at ${installHook(root, { nodePath: process.execPath, binPath: BIN })}\n`);
+    } catch (e) {
+      throw e.usage ? new UsageError(e.message) : e;
     }
-    writeFileSync(hook, hookScript(process.execPath, BIN));
-    chmodSync(hook, 0o755);
-    out(`installed pre-commit hook at ${hook}\n`);
+    return 0;
+  } else if (cmd === 'uninstall') {
+    needGit();
+    const removed = uninstallHook(root);
+    out(removed ? `removed pre-commit hook ${removed}\n` : 'no envguard pre-commit hook installed\n');
     return 0;
   } else {
     err(`envguard: unknown command "${cmd}"\n\n`);

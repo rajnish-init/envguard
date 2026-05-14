@@ -199,32 +199,3 @@ function walk(dir, out = []) {
   }
   return out;
 }
-
-export function hooksDir(root) {
-  const d = git(root, ['rev-parse', '--git-path', 'hooks']).trim();
-  return d.startsWith('/') ? d : join(root, d);
-}
-
-const shq = (s) => `'${String(s).replace(/'/g, `'\\''`)}'`;
-
-export function hookScript(nodePath, binPath) {
-  return `#!/bin/sh
-# installed by envguard: blocks commits that contain secrets.
-# Bypass once (if you are sure) with: git commit --no-verify
-node=${shq(nodePath)}
-bin=${shq(binPath)}
-if [ -x "$node" ] && [ -f "$bin" ]; then
-  exec "$node" "$bin" staged
-fi
-# The node or envguard that installed this hook moved (nvm upgrade, re-clone...)
-if [ -f "$bin" ] && command -v node >/dev/null 2>&1; then
-  exec node "$bin" staged
-fi
-if command -v envguard >/dev/null 2>&1; then
-  exec envguard staged
-fi
-echo "envguard: can't find envguard to check this commit." >&2
-echo "  Reinstall the hook with 'envguard install', or skip once with 'git commit --no-verify'." >&2
-exit 1
-`;
-}

@@ -1,7 +1,7 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, rmSync, writeFileSync, unlinkSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync, unlinkSync, symlinkSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -166,7 +166,7 @@ test('diff parsing ignores diff.noprefix and diff.mnemonicPrefix config', async 
 });
 
 test('hook falls back to node on PATH, and fails closed if envguard is gone', async () => {
-  const { hookScript } = await import('../src/scanner.js');
+  const { hookScript } = await import('../src/hooks.js');
   const { chmodSync } = await import('node:fs');
   const { dirname } = await import('node:path');
   const hook = join(dir, '.git/hooks/pre-commit');
@@ -183,4 +183,16 @@ test('hook falls back to node on PATH, and fails closed if envguard is gone', as
   const gone = spawnSync('git', ['commit', '-m', 'x'], { cwd: dir, encoding: 'utf8', env: { ...env, PATH: '/usr/bin:/bin' } });
   assert.notEqual(gone.status, 0);
   assert.match(gone.stderr, /can't find envguard/);
+});
+
+test('uninstall removes only an envguard hook', () => {
+  const hook = join(dir, '.git/hooks/pre-commit');
+  assert.equal(spawnSync(process.execPath, [BIN, 'install'], { cwd: dir }).status, 0);
+  const r = spawnSync(process.execPath, [BIN, 'uninstall'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /removed pre-commit hook/);
+  writeFileSync(hook, '#!/bin/sh\nnpm run lint\n');
+  const again = spawnSync(process.execPath, [BIN, 'uninstall'], { cwd: dir, encoding: 'utf8' });
+  assert.match(again.stdout, /no envguard pre-commit hook/);
+  assert.ok(readFileSync(hook, 'utf8').includes('npm run lint'));
 });
