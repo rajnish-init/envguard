@@ -195,6 +195,10 @@ const NOT_A_SECRET_KEY =
 // com.example.App) are names, not secrets, however varied their letters.
 const WORDY = /^(?:[a-z]+(?:[-_.][a-z]+)+|[A-Z]+(?:_[A-Z]+)+|[a-z]+(?:[A-Z][a-z]+)+)$/;
 
+// A URL without user:pass@ is a location, not a credential (url-credentials
+// handles the ones that embed a password).
+const PLAIN_URL = /^[a-z][a-z0-9+.-]*:\/\/[^\s@]+$/i;
+
 const PLACEHOLDER = /^(x+|\*+|<.*>|\$\{.*\}|your[_-]?.*|changeme|example.*|placeholder|dummy|test|redacted|xxx.*|\.\.\.)$/i;
 
 export function shannonEntropy(s) {
@@ -237,7 +241,7 @@ export function scanLine(line, { specificOnly = false, rules = RULES, allowlist 
       if (allowlist.some((re) => re.test(secret))) continue;
       if (PLACEHOLDER.test(secret) || STOPWORDS.test(secret)) continue;
       if (rule.minEntropy && shannonEntropy(secret) < rule.minEntropy) continue;
-      if (rule.generic && WORDY.test(secret)) continue;
+      if (rule.generic && (WORDY.test(secret) || PLAIN_URL.test(secret))) continue;
       // Skip values that are clearly references, not literals
       if (rule.id === 'generic-secret' && /^(process\.env|os\.environ|env\(|\$)/.test(secret)) continue;
       hits.push({ rule: rule.id, description: rule.description, secret, column: m.index + 1, generic: !!rule.generic });

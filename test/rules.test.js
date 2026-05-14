@@ -142,3 +142,8 @@ test('riskyFile covers credential stores beyond .env', () => {
     assert.equal(riskyFile(f), null, f);
   }
 });
+
+test('generic rules ignore plain URLs', () => {
+  assert.deepEqual(rulesFor("'client-secret': 'https://console.example.net/settings/credentials',"), []);
+  assert.deepEqual(rulesFor('SECRETS_ENDPOINT=https://vault.internal.net:8200/v1/kv'), []);
+});
