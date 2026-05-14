@@ -84,3 +84,9 @@ test('rules lists built-in rules and reflects the config', async () => {
   const list = JSON.parse((await cli(['rules', '--json'])).stdout);
   assert.ok(list.some((x) => x.id === 'risky-file' && x.enabled));
 });
+
+test('closing the output pipe early is not a crash', () => {
+  const r = spawnSync('sh', ['-c', `"${process.execPath}" "${BIN}" rules | head -1`], { encoding: 'utf8' });
+  assert.equal(r.stderr, '');
+  assert.match(r.stdout, /^aws-access-key/);
+});
