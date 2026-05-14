@@ -18,6 +18,22 @@ export function formatJson(findings, { show = false } = {}) {
   return JSON.stringify(findings.map((f) => ({ ...f, secret: shown(f, show) })), null, 2) + '\n';
 }
 
+// https://docs.github.com/actions/reference/workflow-commands-for-github-actions
+const ghData = (s) => String(s).replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A');
+const ghProp = (s) => ghData(s).replace(/:/g, '%3A').replace(/,/g, '%2C');
+
+/** GitHub Actions annotations: findings show inline on the pull request diff. */
+export function formatGithub(findings) {
+  return findings
+    .map((f) => {
+      const props = [`file=${ghProp(f.file)}`, ...(f.line ? [`line=${f.line}`] : []), ...(f.column ? [`col=${f.column}`] : []), `title=${ghProp(`envguard: ${f.rule}`)}`];
+      const where = f.commit ? ` (introduced in ${f.commit.sha.slice(0, 10)}; rotate it)` : '';
+      const secret = f.secret ? ` ${redact(f.secret)}` : '';
+      return `::error ${props.join(',')}::${ghData(`${f.description}${secret}${where}`)}\n`;
+    })
+    .join('');
+}
+
 /** SARIF 2.1.0, for GitHub code scanning and other SARIF viewers. */
 export function formatSarif(findings, { version = '0.0.0', rules = [] } = {}) {
   const used = new Map();

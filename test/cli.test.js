@@ -171,3 +171,12 @@ test('--exit-zero reports findings without failing', async () => {
   assert.equal(r.code, 0);
   assert.match(r.stdout, /potential secret/);
 });
+
+test('--format github emits escaped annotations plus the summary', async () => {
+  writeFileSync(join(dir, 'a,b.js'), `\nk = "${FAKE.github}"\n`);
+  const r = await cli(['scan', dir, '--format', 'github']);
+  assert.equal(r.code, 1);
+  assert.match(r.stdout, /^::error file=a%2Cb\.js,line=2,col=6,title=envguard%3A github-token::GitHub token ghp_\*+\w\w$/m);
+  assert.match(r.stdout, /1 potential secret found/);
+  assert.ok(!r.stdout.includes(FAKE.github));
+});

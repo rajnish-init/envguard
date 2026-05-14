@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanWorkingTree, scanStaged, scanHistory, scanPush, isGitRepo, repoRoot } from './scanner.js';
 import { installHook, uninstallHook } from './hooks.js';
-import { colorEnabled, formatJson, formatSarif, formatText } from './format.js';
+import { colorEnabled, formatGithub, formatJson, formatSarif, formatText } from './format.js';
 import { loadConfig } from './config.js';
 import { RULES } from './rules.js';
 import { fingerprint, loadBaseline, writeBaseline, BASELINE_FILE } from './baseline.js';
@@ -26,7 +26,7 @@ Usage:
   envguard rules            list detection rules (ids work in config and envguard:allow=)
 
 Options:
-  -f, --format <fmt>        text (default), json or sarif
+  -f, --format <fmt>        text (default), json, sarif or github (Actions annotations)
   --json                    same as --format json
   -o, --output <file>       write the report to a file (text summary still printed)
   --exit-zero               exit 0 even when secrets are found (report-only CI)
@@ -81,7 +81,9 @@ export async function main(argv, io = {}) {
   }
 
   const format = values.format ?? (values.json ? 'json' : 'text');
-  if (!['text', 'json', 'sarif'].includes(format)) throw new UsageError(`unknown format "${format}" (expected text, json or sarif)`);
+  if (!['text', 'json', 'sarif', 'github'].includes(format)) {
+    throw new UsageError(`unknown format "${format}" (expected text, json, sarif or github)`);
+  }
   if (format === 'json') values.json = true;
 
   const [cmd, dirArg, ...morePaths] = positionals;
@@ -181,7 +183,9 @@ export async function main(argv, io = {}) {
       ? formatSarif(findings, { version: VERSION, rules: RULES })
       : fmt === 'json'
         ? formatJson(findings, { show: values.show })
-        : formatText(findings, { cmd, stats, show: values.show, color });
+        : fmt === 'github'
+          ? formatGithub(findings) + formatText(findings, { cmd, stats, show: false, color: false })
+          : formatText(findings, { cmd, stats, show: values.show, color });
   if (values.output) {
     // Report goes to the file; the terminal still gets the readable summary.
     writeFileSync(resolve(values.output), render(format, false));
