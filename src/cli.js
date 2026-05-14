@@ -29,6 +29,7 @@ Options:
   -f, --format <fmt>        text (default), json or sarif
   --json                    same as --format json
   -o, --output <file>       write the report to a file (text summary still printed)
+  --exit-zero               exit 0 even when secrets are found (report-only CI)
   --show                    print secrets unredacted (careful)
   -c, --config <file>       config file (default: .envguard.json in the repo root)
   --baseline <file>         baseline file (default: .envguard-baseline.json in the repo root)
@@ -63,6 +64,7 @@ export async function main(argv, io = {}) {
         json: { type: 'boolean' },
         format: { type: 'string', short: 'f' },
         output: { type: 'string', short: 'o' },
+        'exit-zero': { type: 'boolean' },
         show: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
@@ -187,5 +189,5 @@ export async function main(argv, io = {}) {
   } else {
     out(render(format, colorEnabled(env, stdout.isTTY)));
   }
-  return findings.length ? 1 : 0;
+  return findings.length && !values['exit-zero'] ? 1 : 0;
 }

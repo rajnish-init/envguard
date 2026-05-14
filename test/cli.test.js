@@ -164,3 +164,10 @@ test('--output writes the report to a file and prints a summary', async () => {
   assert.match(r.stdout, /1 potential secret found/);
   assert.equal(JSON.parse(readFileSync(out, 'utf8')).runs[0].results.length, 1);
 });
+
+test('--exit-zero reports findings without failing', async () => {
+  writeFileSync(join(dir, 'a.js'), `k = "${FAKE.github}"\n`);
+  const r = await cli(['scan', dir, '--exit-zero']);
+  assert.equal(r.code, 0);
+  assert.match(r.stdout, /potential secret/);
+});
