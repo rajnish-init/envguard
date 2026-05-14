@@ -221,3 +221,18 @@ test('install --append adds to an existing hook and uninstall takes it back out'
   spawnSync(process.execPath, [BIN, 'uninstall'], { cwd: dir });
   assert.equal(readFileSync(hook, 'utf8'), '#!/bin/sh\necho lint-ok\n');
 });
+
+test('install writes to .husky/pre-commit when husky manages hooks', () => {
+  fs.mkdirSync(join(dir, '.husky/_'), { recursive: true });
+  writeFileSync(join(dir, '.husky/pre-commit'), 'npm test\n');
+  git('config', 'core.hooksPath', '.husky/_');
+  const r = spawnSync(process.execPath, [BIN, 'install'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /Husky detected/);
+  const text = readFileSync(join(dir, '.husky/pre-commit'), 'utf8');
+  assert.match(text, /^npm test\n\n# >>> envguard >>>\n.*\nnpx --no envguard staged \|\| exit 1\n# <<< envguard <<<\n$/);
+  assert.ok(!text.includes(process.execPath), 'no machine-specific paths in a committed file');
+  assert.ok(!fs.existsSync(join(dir, '.husky/_/pre-commit')));
+  spawnSync(process.execPath, [BIN, 'uninstall'], { cwd: dir });
+  assert.equal(readFileSync(join(dir, '.husky/pre-commit'), 'utf8'), 'npm test\n');
+});

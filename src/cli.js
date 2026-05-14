@@ -133,8 +133,9 @@ export async function main(argv, io = {}) {
   } else if (cmd === 'install') {
     needGit();
     try {
-      const { hook, appended } = installHook(root, { nodePath: process.execPath, binPath: BIN, append: values.append });
+      const { hook, appended, husky } = installHook(root, { nodePath: process.execPath, binPath: BIN, append: values.append });
       out(appended ? `added envguard to pre-commit hook ${hook}\n` : `installed pre-commit hook at ${hook}\n`);
+      if (husky) out('Husky detected: commit .husky/pre-commit and add envguard to devDependencies so it runs for everyone.\n');
     } catch (e) {
       throw e.usage ? new UsageError(e.message) : e;
     }

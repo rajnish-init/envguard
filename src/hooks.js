@@ -35,14 +35,35 @@ exit 1
 
 const BEGIN = '# >>> envguard >>>';
 const END = '# <<< envguard <<<';
-const block = (nodePath, binPath) =>
-  `${BEGIN}\n# ${MARKER}: blocks commits that contain secrets\n${shq(nodePath)} ${shq(binPath)} staged || exit 1\n${END}\n`;
+const block = (command) => `${BEGIN}\n# ${MARKER}: blocks commits that contain secrets\n${command} staged || exit 1\n${END}\n`;
+
+/**
+ * Husky (v9) points core.hooksPath at .husky/_, which it regenerates; the
+ * hook people edit and commit is .husky/pre-commit. Returns that path or null.
+ */
+export function huskyHook(root) {
+  const dir = hooksDir(root).replace(/\\/g, '/');
+  if (!/(^|\/)\.husky\/_\/?$/.test(dir)) return null;
+  return join(dir, '..', 'pre-commit');
+}
 
 /**
  * Install the pre-commit hook. With append, an existing hook keeps its
  * content and gets an envguard block added. Returns { hook, appended }.
  */
 export function installHook(root, { nodePath, binPath, append = false }) {
+  const husky = huskyHook(root);
+  if (husky) {
+    // Shared, committed file: no machine-specific paths. Expects envguard in devDependencies.
+    const existing = existsSync(husky) ? readFileSync(husky, 'utf8') : '';
+    const body = block('npx --no envguard');
+    const text = existing.includes(BEGIN)
+      ? existing.replace(new RegExp(`${BEGIN}[\\s\\S]*?${END}\\n?`), body)
+      : `${existing.replace(/\n*$/, existing ? '\n\n' : '')}${body}`;
+    writeFileSync(husky, text);
+    chmodSync(husky, 0o755);
+    return { hook: husky, appended: true, husky: true };
+  }
   const dir = hooksDir(root);
   mkdirSync(dir, { recursive: true });
   const hook = join(dir, 'pre-commit');
@@ -53,13 +74,13 @@ export function installHook(root, { nodePath, binPath, append = false }) {
       err.usage = true;
       throw err;
     }
-    writeFileSync(hook, `${existing.replace(/\n*$/, '\n')}\n${block(nodePath, binPath)}`);
+    writeFileSync(hook, `${existing.replace(/\n*$/, '\n')}\n${block(`${shq(nodePath)} ${shq(binPath)}`)}`);
     chmodSync(hook, 0o755);
     return { hook, appended: true };
   }
   if (existing?.includes(BEGIN)) {
     // refresh our block in place (e.g. after a Node upgrade)
-    writeFileSync(hook, existing.replace(new RegExp(`${BEGIN}[\\s\\S]*?${END}\\n?`), block(nodePath, binPath)));
+    writeFileSync(hook, existing.replace(new RegExp(`${BEGIN}[\\s\\S]*?${END}\\n?`), block(`${shq(nodePath)} ${shq(binPath)}`)));
     return { hook, appended: true };
   }
   writeFileSync(hook, hookScript(nodePath, binPath));
@@ -69,7 +90,7 @@ export function installHook(root, { nodePath, binPath, append = false }) {
 
 /** Remove envguard from the hook: the whole file if we wrote it, else just our block. */
 export function uninstallHook(root) {
-  const hook = join(hooksDir(root), 'pre-commit');
+  const hook = huskyHook(root) ?? join(hooksDir(root), 'pre-commit');
   if (!existsSync(hook)) return null;
   const text = readFileSync(hook, 'utf8');
   if (text.includes(BEGIN)) {
