@@ -31,6 +31,7 @@ Options:
   -c, --config <file>       config file (default: .envguard.json in the repo root)
   --baseline <file>         baseline file (default: .envguard-baseline.json in the repo root)
   --no-baseline             report everything, including baselined findings
+  --append                  install: add envguard to an existing pre-commit hook
   -v, --version             print the version
   -h, --help                show this help
 
@@ -64,6 +65,7 @@ export async function main(argv, io = {}) {
         config: { type: 'string', short: 'c' },
         baseline: { type: 'string' },
         'no-baseline': { type: 'boolean' },
+        append: { type: 'boolean' },
       },
     }));
   } catch (e) {
@@ -131,7 +133,8 @@ export async function main(argv, io = {}) {
   } else if (cmd === 'install') {
     needGit();
     try {
-      out(`installed pre-commit hook at ${installHook(root, { nodePath: process.execPath, binPath: BIN })}\n`);
+      const { hook, appended } = installHook(root, { nodePath: process.execPath, binPath: BIN, append: values.append });
+      out(appended ? `added envguard to pre-commit hook ${hook}\n` : `installed pre-commit hook at ${hook}\n`);
     } catch (e) {
       throw e.usage ? new UsageError(e.message) : e;
     }

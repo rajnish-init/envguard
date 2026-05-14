@@ -1,6 +1,7 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
+import * as fs from 'node:fs';
 import { mkdtempSync, rmSync, writeFileSync, unlinkSync, symlinkSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -195,4 +196,28 @@ test('uninstall removes only an envguard hook', () => {
   const again = spawnSync(process.execPath, [BIN, 'uninstall'], { cwd: dir, encoding: 'utf8' });
   assert.match(again.stdout, /no envguard pre-commit hook/);
   assert.ok(readFileSync(hook, 'utf8').includes('npm run lint'));
+});
+
+test('install --append adds to an existing hook and uninstall takes it back out', () => {
+  const { chmodSync } = fs;
+  const hook = join(dir, '.git/hooks/pre-commit');
+  writeFileSync(hook, '#!/bin/sh\necho lint-ok\n');
+  chmodSync(hook, 0o755);
+  const refused = spawnSync(process.execPath, [BIN, 'install'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(refused.status, 2);
+  assert.match(refused.stderr, /--append/);
+
+  assert.equal(spawnSync(process.execPath, [BIN, 'install', '--append'], { cwd: dir }).status, 0);
+  assert.equal(spawnSync(process.execPath, [BIN, 'install', '--append'], { cwd: dir }).status, 0, 'idempotent');
+  const text = readFileSync(hook, 'utf8');
+  assert.equal(text.match(/>>> envguard >>>/g).length, 1);
+
+  writeFileSync(join(dir, 'app.py'), `STRIPE = "${FAKE.stripe}"\n`);
+  git('add', 'app.py');
+  const blocked = spawnSync('git', ['commit', '-m', 'x'], { cwd: dir, encoding: 'utf8' });
+  assert.notEqual(blocked.status, 0);
+  assert.match(blocked.stdout + blocked.stderr, /lint-ok/);
+
+  spawnSync(process.execPath, [BIN, 'uninstall'], { cwd: dir });
+  assert.equal(readFileSync(hook, 'utf8'), '#!/bin/sh\necho lint-ok\n');
 });

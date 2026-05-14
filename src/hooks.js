@@ -33,28 +33,50 @@ exit 1
 `;
 }
 
-/** Install the pre-commit hook. Returns the hook path; throws if a foreign hook is there. */
-export function installHook(root, { nodePath, binPath }) {
+const BEGIN = '# >>> envguard >>>';
+const END = '# <<< envguard <<<';
+const block = (nodePath, binPath) =>
+  `${BEGIN}\n# ${MARKER}: blocks commits that contain secrets\n${shq(nodePath)} ${shq(binPath)} staged || exit 1\n${END}\n`;
+
+/**
+ * Install the pre-commit hook. With append, an existing hook keeps its
+ * content and gets an envguard block added. Returns { hook, appended }.
+ */
+export function installHook(root, { nodePath, binPath, append = false }) {
   const dir = hooksDir(root);
   mkdirSync(dir, { recursive: true });
   const hook = join(dir, 'pre-commit');
-  if (existsSync(hook) && !readFileSync(hook, 'utf8').includes(MARKER)) {
-    const err = new Error(
-      `${hook} already exists and was not created by envguard. Add this line to it instead:\n` +
-        `  "${nodePath}" "${binPath}" staged || exit 1`,
-    );
-    err.usage = true;
-    throw err;
+  const existing = existsSync(hook) ? readFileSync(hook, 'utf8') : null;
+  if (existing !== null && !existing.includes(MARKER)) {
+    if (!append) {
+      const err = new Error(`${hook} already exists and was not created by envguard.\nRun 'envguard install --append' to add envguard to it.`);
+      err.usage = true;
+      throw err;
+    }
+    writeFileSync(hook, `${existing.replace(/\n*$/, '\n')}\n${block(nodePath, binPath)}`);
+    chmodSync(hook, 0o755);
+    return { hook, appended: true };
+  }
+  if (existing?.includes(BEGIN)) {
+    // refresh our block in place (e.g. after a Node upgrade)
+    writeFileSync(hook, existing.replace(new RegExp(`${BEGIN}[\\s\\S]*?${END}\\n?`), block(nodePath, binPath)));
+    return { hook, appended: true };
   }
   writeFileSync(hook, hookScript(nodePath, binPath));
   chmodSync(hook, 0o755);
-  return hook;
+  return { hook, appended: false };
 }
 
-/** Remove the hook if envguard installed it. Returns the path removed, or null. */
+/** Remove envguard from the hook: the whole file if we wrote it, else just our block. */
 export function uninstallHook(root) {
   const hook = join(hooksDir(root), 'pre-commit');
-  if (!existsSync(hook) || !readFileSync(hook, 'utf8').includes(MARKER)) return null;
+  if (!existsSync(hook)) return null;
+  const text = readFileSync(hook, 'utf8');
+  if (text.includes(BEGIN)) {
+    writeFileSync(hook, text.replace(new RegExp(`\\n?${BEGIN}[\\s\\S]*?${END}\\n?`), ''));
+    return hook;
+  }
+  if (!text.includes(MARKER)) return null;
   unlinkSync(hook);
   return hook;
 }
