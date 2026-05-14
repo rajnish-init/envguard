@@ -126,3 +126,10 @@ test('--format sarif produces a SARIF 2.1.0 log', async () => {
 test('unknown --format is a usage error', async () => {
   await assert.rejects(cli(['scan', dir, '--format', 'xml']), /unknown format "xml"/);
 });
+
+test('text output links to where leaked keys can be revoked', async () => {
+  writeFileSync(join(dir, 'a.js'), `k = "${FAKE.github}"\nj = "${FAKE.github}"\n`);
+  const r = await cli(['scan', dir]);
+  assert.match(r.stdout, /Revoke and reissue:\n  GitHub token: https:\/\/github\.com\/settings\/tokens\n/);
+  assert.equal(r.stdout.match(/settings\/tokens/g).length, 1, 'listed once per rule');
+});

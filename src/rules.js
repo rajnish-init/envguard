@@ -147,6 +147,28 @@ export const RULES = [
   },
 ];
 
+// Where to revoke each kind of credential. Rotation is the real fix for a leak.
+export const REVOKE = {
+  'aws-access-key': 'https://console.aws.amazon.com/iam/home#/security_credentials',
+  'github-token': 'https://github.com/settings/tokens',
+  'github-pat': 'https://github.com/settings/personal-access-tokens',
+  'gitlab-token': 'https://gitlab.com/-/user_settings/personal_access_tokens',
+  'openai-key': 'https://platform.openai.com/api-keys',
+  'anthropic-key': 'https://console.anthropic.com/settings/keys',
+  'stripe-live-key': 'https://dashboard.stripe.com/apikeys',
+  'stripe-webhook-secret': 'https://dashboard.stripe.com/webhooks',
+  'slack-token': 'https://api.slack.com/apps',
+  'slack-webhook': 'https://api.slack.com/apps',
+  'google-api-key': 'https://console.cloud.google.com/apis/credentials',
+  'google-oauth-secret': 'https://console.cloud.google.com/apis/credentials',
+  'gcp-service-account': 'https://console.cloud.google.com/iam-admin/serviceaccounts',
+  'npm-token': 'https://docs.npmjs.com/revoking-access-tokens',
+  'huggingface-token': 'https://huggingface.co/settings/tokens',
+  'sendgrid-key': 'https://app.sendgrid.com/settings/api_keys',
+  'digitalocean-token': 'https://cloud.digitalocean.com/account/api/tokens',
+  'pypi-token': 'https://pypi.org/manage/account/token/',
+};
+
 // Files whose name alone is a red flag when committed.
 export const RISKY_FILES = [
   { re: /(^|\/)\.env(\.[\w-]+)?$/, allow: /\.(example|sample|template|dist|defaults|schema|vault)$/, why: '.env file' },

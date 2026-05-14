@@ -1,4 +1,4 @@
-import { redact } from './rules.js';
+import { redact, REVOKE } from './rules.js';
 
 /** Decide whether to emit ANSI color. https://no-color.org, https://force-color.org */
 export function colorEnabled(env, isTTY) {
@@ -84,6 +84,12 @@ export function formatText(findings, { cmd, show = false, color = false } = {}) 
     if (f.commit) out.push(p.dim(`      introduced in ${f.commit.sha.slice(0, 10)} on ${f.commit.date} by ${f.commit.author}`));
   }
   out.push('');
+  const revoke = [...new Set(findings.map((f) => f.rule))].filter((r) => REVOKE[r]);
+  if (revoke.length && cmd !== 'staged') {
+    out.push('Revoke and reissue:');
+    for (const r of revoke) out.push(`  ${findings.find((f) => f.rule === r).description}: ${REVOKE[r]}`);
+    out.push('');
+  }
   if (cmd === 'staged') {
     out.push('Commit blocked. Move the secret into an untracked .env file (and add .env to .gitignore),');
     out.push('or mark a false positive with an "envguard:allow" comment. To skip once: git commit --no-verify');
