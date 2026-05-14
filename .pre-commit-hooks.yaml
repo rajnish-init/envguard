@@ -1,0 +1,13 @@
+# For https://pre-commit.com. In your .pre-commit-config.yaml:
+#   - repo: https://github.com/rajnish-init/envguard
+#     rev: <tag or commit>
+#     hooks:
+#       - id: envguard
+- id: envguard
+  name: envguard
+  description: Block commits that add API keys, passwords or .env files.
+  entry: envguard staged
+  language: node
+  pass_filenames: false
+  always_run: true
+  stages: [pre-commit]
