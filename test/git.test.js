@@ -191,10 +191,10 @@ test('uninstall removes only an envguard hook', () => {
   assert.equal(spawnSync(process.execPath, [BIN, 'install'], { cwd: dir }).status, 0);
   const r = spawnSync(process.execPath, [BIN, 'uninstall'], { cwd: dir, encoding: 'utf8' });
   assert.equal(r.status, 0);
-  assert.match(r.stdout, /removed pre-commit hook/);
+  assert.match(r.stdout, /removed envguard from .*pre-commit/);
   writeFileSync(hook, '#!/bin/sh\nnpm run lint\n');
   const again = spawnSync(process.execPath, [BIN, 'uninstall'], { cwd: dir, encoding: 'utf8' });
-  assert.match(again.stdout, /no envguard pre-commit hook/);
+  assert.match(again.stdout, /no envguard hooks installed/);
   assert.ok(readFileSync(hook, 'utf8').includes('npm run lint'));
 });
 
@@ -249,4 +249,30 @@ test('scanHistory with a range only sees those commits', async () => {
   assert.deepEqual(f.map((x) => x.file), ['new.txt']);
   await assert.rejects(scanHistory(dir, { range: '--output=/tmp/x' }), /invalid commit range/);
   await assert.rejects(scanHistory(dir, { range: 'nope..HEAD' }), /git log failed/);
+});
+
+test('pre-push hook blocks pushing a commit that contains a secret', () => {
+  const remote = mkdtempSync(join(tmpdir(), 'envguard-remote-'));
+  try {
+    execFileSync('git', ['init', '-q', '--bare', remote]);
+    git('remote', 'add', 'origin', remote);
+    git('push', '-q', 'origin', 'main');
+    assert.equal(spawnSync(process.execPath, [BIN, 'install', '--pre-push'], { cwd: dir }).status, 0);
+    // committed with --no-verify, so only pre-push can catch it
+    writeFileSync(join(dir, 'app.py'), `STRIPE = "${FAKE.stripe}"\n`);
+    git('add', 'app.py');
+    git('commit', '-q', '--no-verify', '-m', 'oops');
+    const push = spawnSync('git', ['push', 'origin', 'main'], { cwd: dir, encoding: 'utf8' });
+    assert.notEqual(push.status, 0);
+    assert.match(push.stdout + push.stderr, /Push blocked/);
+
+    git('checkout', '-q', '-b', 'clean', 'HEAD~1');
+    writeFileSync(join(dir, 'ok.txt'), 'fine\n');
+    git('add', 'ok.txt');
+    git('commit', '-q', '-m', 'ok');
+    const ok = spawnSync('git', ['push', 'origin', 'clean'], { cwd: dir, encoding: 'utf8' });
+    assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  } finally {
+    rmSync(remote, { recursive: true, force: true });
+  }
 });

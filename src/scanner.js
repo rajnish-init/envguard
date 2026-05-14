@@ -160,7 +160,8 @@ export async function scanHistory(dir, options = {}) {
   if (range !== undefined && (typeof range !== 'string' || !range || range.startsWith('-'))) {
     throw new Error(`invalid commit range: ${range}`);
   }
-  const revs = range ? [range] : ['--all'];
+  // options.revs is for internal callers (pre-push) that need e.g. [sha, '--not', '--remotes']
+  const revs = options.revs ?? (range ? [range] : ['--all']);
   const log = gitLines(root, ['log', ...revs, '-p', ...DIFF_FLAGS, '--format=__COMMIT__ %H %ad %an', '--date=short', '--']);
   // key -> finding; git log is newest-first, so re-sightings move the finding back
   // to an older commit until it rests on the one that introduced it
@@ -204,4 +205,23 @@ function walk(dir, out = []) {
     else if (ent.isFile()) out.push(p);
   }
   return out;
+}
+
+const ZERO = /^0+$/;
+
+/**
+ * Scan the commits a push would send. `refs` is git's pre-push stdin:
+ * "<local ref> <local sha> <remote ref> <remote sha>" per line.
+ */
+export async function scanPush(dir, refs, options = {}) {
+  const byFp = new Map();
+  for (const line of refs.split('\n')) {
+    const [, localSha, , remoteSha] = line.trim().split(/\s+/);
+    if (!localSha || ZERO.test(localSha)) continue; // deleting a remote branch
+    if (!/^[0-9a-f]{7,64}$/i.test(localSha) || !/^[0-9a-f]{7,64}$/i.test(remoteSha ?? '')) continue;
+    // New branch: everything not already on some remote
+    const revs = ZERO.test(remoteSha) ? [localSha, '--not', '--remotes'] : [`${remoteSha}..${localSha}`];
+    for (const f of await scanHistory(dir, { ...options, revs })) byFp.set(`${f.rule}:${f.secret}:${f.file}`, f);
+  }
+  return [...byFp.values()];
 }

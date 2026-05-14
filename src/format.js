@@ -98,6 +98,9 @@ export function formatText(findings, { cmd, show = false, color = false, stats =
   if (cmd === 'staged') {
     out.push('Commit blocked. Move the secret into an untracked .env file (and add .env to .gitignore),');
     out.push('or mark a false positive with an "envguard:allow" comment. To skip once: git commit --no-verify');
+  } else if (cmd === 'pre-push') {
+    out.push('Push blocked: these commits contain secrets. Remove them from the commits (git commit --amend,');
+    out.push('or git rebase -i for older ones) before pushing. To skip once: git push --no-verify');
   } else if (cmd === 'history') {
     out.push('Deleting a file does not remove it from git history, and anyone who cloned the repo still has it.');
     out.push('Rotate (revoke and reissue) each key listed above first, then rewrite history if you need to.');

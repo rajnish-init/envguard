@@ -2,7 +2,7 @@ import { parseArgs } from 'node:util';
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scanWorkingTree, scanStaged, scanHistory, isGitRepo, repoRoot } from './scanner.js';
+import { scanWorkingTree, scanStaged, scanHistory, scanPush, isGitRepo, repoRoot } from './scanner.js';
 import { installHook, uninstallHook } from './hooks.js';
 import { colorEnabled, formatJson, formatSarif, formatText } from './format.js';
 import { loadConfig } from './config.js';
@@ -19,8 +19,9 @@ Usage:
   envguard scan [dir]       scan files in the working tree (default: .)
   envguard staged           scan staged changes (what the pre-commit hook runs)
   envguard history [dir]    scan every commit on every branch for leaked secrets
-  envguard install [dir]    install the git pre-commit hook
-  envguard uninstall [dir]  remove the hook (only if envguard installed it)
+  envguard install [dir]    install the git pre-commit hook (--pre-push: also a pre-push hook)
+  envguard uninstall [dir]  remove envguard's hooks (other hook content is kept)
+  envguard pre-push         scan commits being pushed (what the pre-push hook runs)
   envguard baseline [dir]   accept current findings (working tree + history) as known
   envguard rules            list detection rules (ids work in config and envguard:allow=)
 
@@ -48,7 +49,7 @@ export class UsageError extends Error {}
  * io lets tests capture output without spawning a process.
  */
 export async function main(argv, io = {}) {
-  const { stdout = process.stdout, stderr = process.stderr, env = process.env } = io;
+  const { stdout = process.stdout, stderr = process.stderr, stdin = process.stdin, env = process.env } = io;
   const out = (s) => stdout.write(s);
   const err = (s) => stderr.write(s);
 
@@ -68,6 +69,7 @@ export async function main(argv, io = {}) {
         'no-baseline': { type: 'boolean' },
         append: { type: 'boolean' },
         range: { type: 'string' },
+        'pre-push': { type: 'boolean' },
       },
     }));
   } catch (e) {
@@ -123,6 +125,11 @@ export async function main(argv, io = {}) {
   } else if (cmd === 'history') {
     needGit();
     findings = await scanHistory(root, opts);
+  } else if (cmd === 'pre-push') {
+    needGit();
+    let refs = '';
+    for await (const chunk of stdin) refs += chunk;
+    findings = await scanPush(root, refs, opts);
   } else if (cmd === 'baseline') {
     const base = isGitRepo(root) ? repoRoot(root) : root;
     const all = scanWorkingTree(root, opts);
@@ -135,17 +142,19 @@ export async function main(argv, io = {}) {
   } else if (cmd === 'install') {
     needGit();
     try {
-      const { hook, appended, husky } = installHook(root, { nodePath: process.execPath, binPath: BIN, append: values.append });
-      out(appended ? `added envguard to pre-commit hook ${hook}\n` : `installed pre-commit hook at ${hook}\n`);
-      if (husky) out('Husky detected: commit .husky/pre-commit and add envguard to devDependencies so it runs for everyone.\n');
+      for (const type of values['pre-push'] ? ['pre-commit', 'pre-push'] : ['pre-commit']) {
+        const { hook, appended, husky } = installHook(root, { nodePath: process.execPath, binPath: BIN, append: values.append, type });
+        out(appended ? `added envguard to ${type} hook ${hook}\n` : `installed ${type} hook at ${hook}\n`);
+        if (husky) out(`Husky detected: commit .husky/${type} and add envguard to devDependencies so it runs for everyone.\n`);
+      }
     } catch (e) {
       throw e.usage ? new UsageError(e.message) : e;
     }
     return 0;
   } else if (cmd === 'uninstall') {
     needGit();
-    const removed = uninstallHook(root);
-    out(removed ? `removed pre-commit hook ${removed}\n` : 'no envguard pre-commit hook installed\n');
+    const removed = ['pre-commit', 'pre-push'].map((t) => uninstallHook(root, t)).filter(Boolean);
+    out(removed.length ? removed.map((h) => `removed envguard from ${h}\n`).join('') : 'no envguard hooks installed\n');
     return 0;
   } else {
     err(`envguard: unknown command "${cmd}"\n\n`);
