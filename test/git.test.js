@@ -164,3 +164,23 @@ test('diff parsing ignores diff.noprefix and diff.mnemonicPrefix config', async 
   git('commit', '-q', '-m', 'x');
   assert.equal((await scanHistory(dir)).length, 1);
 });
+
+test('hook falls back to node on PATH, and fails closed if envguard is gone', async () => {
+  const { hookScript } = await import('../src/scanner.js');
+  const { chmodSync } = await import('node:fs');
+  const { dirname } = await import('node:path');
+  const hook = join(dir, '.git/hooks/pre-commit');
+  writeFileSync(hook, hookScript('/nonexistent/node', BIN));
+  chmodSync(hook, 0o755);
+  writeFileSync(join(dir, 'app.py'), `STRIPE = "${FAKE.stripe}"\n`);
+  git('add', 'app.py');
+  const env = { ...process.env, PATH: `${dirname(process.execPath)}:/usr/bin:/bin` };
+  const blocked = spawnSync('git', ['commit', '-m', 'x'], { cwd: dir, encoding: 'utf8', env });
+  assert.notEqual(blocked.status, 0);
+  assert.match(blocked.stdout + blocked.stderr, /Stripe live secret key/);
+
+  writeFileSync(hook, hookScript('/nonexistent/node', '/nonexistent/envguard.js'));
+  const gone = spawnSync('git', ['commit', '-m', 'x'], { cwd: dir, encoding: 'utf8', env: { ...env, PATH: '/usr/bin:/bin' } });
+  assert.notEqual(gone.status, 0);
+  assert.match(gone.stderr, /can't find envguard/);
+});
