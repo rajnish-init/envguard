@@ -2,10 +2,11 @@ import { parseArgs } from 'node:util';
 import { writeFileSync, existsSync, readFileSync, chmodSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { scanWorkingTree, scanStaged, scanHistory, isGitRepo, hooksDir, hookScript } from './scanner.js';
+import { scanWorkingTree, scanStaged, scanHistory, isGitRepo, repoRoot, hooksDir, hookScript } from './scanner.js';
 import { colorEnabled, formatJson, formatText } from './format.js';
 import { loadConfig } from './config.js';
 import { RULES } from './rules.js';
+import { fingerprint, loadBaseline, writeBaseline, BASELINE_FILE } from './baseline.js';
 
 const BIN = fileURLToPath(new URL('../bin/envguard.js', import.meta.url));
 
@@ -18,12 +19,15 @@ Usage:
   envguard staged           scan staged changes (what the pre-commit hook runs)
   envguard history [dir]    scan every commit on every branch for leaked secrets
   envguard install [dir]    install the git pre-commit hook
+  envguard baseline [dir]   accept current findings (working tree + history) as known
   envguard rules            list detection rules (ids work in config and envguard:allow=)
 
 Options:
   --json                    machine-readable output
   --show                    print secrets unredacted (careful)
   -c, --config <file>       config file (default: .envguard.json in the repo root)
+  --baseline <file>         baseline file (default: .envguard-baseline.json in the repo root)
+  --no-baseline             report everything, including baselined findings
   -v, --version             print the version
   -h, --help                show this help
 
@@ -54,6 +58,8 @@ export async function main(argv, io = {}) {
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
         config: { type: 'string', short: 'c' },
+        baseline: { type: 'string' },
+        'no-baseline': { type: 'boolean' },
       },
     }));
   } catch (e) {
@@ -104,6 +110,15 @@ export async function main(argv, io = {}) {
   } else if (cmd === 'history') {
     needGit();
     findings = await scanHistory(root, opts);
+  } else if (cmd === 'baseline') {
+    const base = isGitRepo(root) ? repoRoot(root) : root;
+    const all = scanWorkingTree(root, opts);
+    if (isGitRepo(root)) all.push(...(await scanHistory(root, opts)));
+    const file = values.baseline ? resolve(values.baseline) : join(base, BASELINE_FILE);
+    const n = writeBaseline(file, all);
+    out(`wrote ${n} finding${n === 1 ? '' : 's'} to ${file}\n`);
+    out('Commit it so teammates and CI share it. Baselined secrets are still exposed: rotate them.\n');
+    return 0;
   } else if (cmd === 'install') {
     needGit();
     const dir = hooksDir(root);
@@ -123,6 +138,12 @@ export async function main(argv, io = {}) {
     err(`envguard: unknown command "${cmd}"\n\n`);
     out(HELP + '\n');
     return 2;
+  }
+
+  findings = findings.map((f) => ({ ...f, fingerprint: fingerprint(f) }));
+  if (!values['no-baseline']) {
+    const known = loadBaseline(isGitRepo(root) ? repoRoot(root) : root, values.baseline);
+    findings = findings.filter((f) => !known.has(f.fingerprint));
   }
 
   if (values.json) out(formatJson(findings, { show: values.show }));

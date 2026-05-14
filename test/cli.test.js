@@ -90,3 +90,19 @@ test('closing the output pipe early is not a crash', () => {
   assert.equal(r.stderr, '');
   assert.match(r.stdout, /^aws-access-key/);
 });
+
+test('baseline suppresses known findings but not new ones', async () => {
+  const { readFileSync } = await import('node:fs');
+  writeFileSync(join(dir, 'old.js'), `k = "${FAKE.github}"\n`);
+  const b = await cli(['baseline', dir]);
+  assert.equal(b.code, 0, b.stderr);
+  const saved = readFileSync(join(dir, '.envguard-baseline.json'), 'utf8');
+  assert.ok(!saved.includes(FAKE.github), 'baseline stores hashes, not secrets');
+
+  assert.equal((await cli(['scan', dir])).code, 0);
+  writeFileSync(join(dir, 'new.js'), `k = "${FAKE.openai}"\n`);
+  const r = await cli(['scan', dir, '--json']);
+  assert.deepEqual(JSON.parse(r.stdout).map((f) => f.file), ['new.js']);
+  const all = await cli(['scan', dir, '--json', '--no-baseline']);
+  assert.equal(JSON.parse(all.stdout).length, 2);
+});
