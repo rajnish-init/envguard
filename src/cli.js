@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanWorkingTree, scanStaged, scanHistory, scanPush, isGitRepo, repoRoot } from './scanner.js';
-import { installHook, uninstallHook } from './hooks.js';
+import { installHook, uninstallHook, ensureGitignore } from './hooks.js';
 import { colorEnabled, formatGithub, formatJson, formatSarif, formatText } from './format.js';
 import { loadConfig } from './config.js';
 import { RULES } from './rules.js';
@@ -16,6 +16,7 @@ export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import
 export const HELP = `envguard - keep API keys and .env files out of git
 
 Usage:
+  envguard init             set up a repo: ignore .env files and install the pre-commit hook
   envguard scan [path...]   scan files in the working tree (default: .); paths may be files
   envguard staged           scan staged changes (what the pre-commit hook runs)
   envguard history [dir]    scan every commit on every branch for leaked secrets
@@ -185,6 +186,15 @@ export async function main(argv, io = {}) {
     } catch (e) {
       throw e.usage ? new UsageError(e.message) : e;
     }
+    return 0;
+  } else if (cmd === 'init') {
+    needGit();
+    const top = repoRoot(root);
+    out(ensureGitignore(top) ? 'added .env patterns to .gitignore\n' : '.gitignore already ignores .env files\n');
+    const { hook, husky } = installHook(top, { nodePath: process.execPath, binPath: BIN, append: true });
+    out(`envguard will check every commit (${hook})\n`);
+    if (husky) out('Husky detected: commit .husky/pre-commit and add envguard to devDependencies.\n');
+    out("\nNext: run 'envguard history' once to check for secrets that were committed before today.\n");
     return 0;
   } else if (cmd === 'uninstall') {
     needGit();

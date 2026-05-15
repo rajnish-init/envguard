@@ -330,3 +330,16 @@ test('scanHistory reports progress per commit', async () => {
   await scanHistory(dir, { onProgress: (n) => seen.push(n) });
   assert.deepEqual(seen, [1]);
 });
+
+test('init ignores .env files and installs the hook, idempotently', () => {
+  writeFileSync(join(dir, '.gitignore'), 'node_modules/\n');
+  const r = spawnSync(process.execPath, [BIN, 'init'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /added \.env patterns/);
+  assert.match(readFileSync(join(dir, '.gitignore'), 'utf8'), /^node_modules\/\n\n# Secrets.*\n\.env\n\.env\.\*\n!\.env\.example\n/);
+  assert.ok(fs.existsSync(join(dir, '.git/hooks/pre-commit')));
+  writeFileSync(join(dir, '.env.example'), 'KEY=\n');
+  assert.equal(git('status', '--porcelain', '--', '.env.example').trim(), '?? .env.example', '.env.example stays committable');
+  const again = spawnSync(process.execPath, [BIN, 'init'], { cwd: dir, encoding: 'utf8' });
+  assert.match(again.stdout, /already ignores/);
+});

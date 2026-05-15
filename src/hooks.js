@@ -111,3 +111,31 @@ export function uninstallHook(root, type = 'pre-commit') {
   unlinkSync(hook);
   return hook;
 }
+
+const GITIGNORE_BLOCK = `# Secrets (added by envguard init)
+.env
+.env.*
+!.env.example
+!.env.sample
+!.env.template
+`;
+
+/**
+ * Make sure .gitignore keeps .env files out. Returns true if it was changed.
+ * Uses git itself to decide, so existing patterns in any form are respected.
+ */
+export function ensureGitignore(root) {
+  const ignored = (path) => {
+    try {
+      execFileSync('git', ['check-ignore', '-q', '--no-index', path], { cwd: root, stdio: 'ignore' });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  if (ignored('.env') && ignored('.env.local')) return false;
+  const file = join(root, '.gitignore');
+  const existing = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  writeFileSync(file, `${existing.replace(/\n*$/, existing ? '\n\n' : '')}${GITIGNORE_BLOCK}`);
+  return true;
+}
