@@ -102,7 +102,10 @@ export function formatText(findings, { cmd, show = false, color = false, stats =
     const loc = f.line ? `${f.file}:${f.line}${f.column ? `:${f.column}` : ''}` : f.file;
     const secret = f.secret ? `  ${shown(f, show)}` : '';
     out.push(`  ${p.yellow(loc)}  ${f.description}${p.dim(secret)}`);
-    if (f.commit) out.push(p.dim(`      introduced in ${f.commit.sha.slice(0, 10)} on ${f.commit.date} by ${f.commit.author}`));
+    if (f.commit) {
+      const subject = f.commit.subject ? ` "${f.commit.subject.length > 60 ? f.commit.subject.slice(0, 57) + '...' : f.commit.subject}"` : '';
+      out.push(p.dim(`      introduced in ${f.commit.sha.slice(0, 10)}${subject} on ${f.commit.date} by ${f.commit.author}`));
+    }
   }
   out.push('');
   const revoke = [...new Set(findings.map((f) => f.rule))].filter((r) => REVOKE[r]);

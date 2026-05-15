@@ -282,3 +282,14 @@ test('scanning a single file in a repo reports its repo-relative path', () => {
   writeFileSync(join(dir, 'src/a.js'), `k = "${FAKE.github}"\n`);
   assert.deepEqual(scanWorkingTree(join(dir, 'src/a.js')).map((f) => f.file), ['src/a.js']);
 });
+
+test('history findings carry the commit subject', async () => {
+  writeFileSync(join(dir, 'a.txt'), `${FAKE.github}\n`);
+  git('add', '.');
+  git('commit', '-q', '-m', 'wire up the deploy bot');
+  const [f] = await scanHistory(dir);
+  assert.equal(f.commit.subject, 'wire up the deploy bot');
+  assert.equal(f.commit.author, 'Test');
+  const r = spawnSync(process.execPath, [BIN, 'history'], { cwd: dir, encoding: 'utf8' });
+  assert.match(r.stdout, /introduced in [0-9a-f]{10} "wire up the deploy bot" on \d{4}-\d\d-\d\d by Test/);
+});

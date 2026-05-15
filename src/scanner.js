@@ -174,7 +174,7 @@ export async function scanHistory(dir, options = {}) {
   }
   // options.revs is for internal callers (pre-push) that need e.g. [sha, '--not', '--remotes']
   const revs = options.revs ?? (range ? [range] : ['--all']);
-  const log = gitLines(root, ['log', ...revs, '-p', ...DIFF_FLAGS, '--format=__COMMIT__ %H %ad %an', '--date=short', '--']);
+  const log = gitLines(root, ['log', ...revs, '-p', ...DIFF_FLAGS, '--format=__COMMIT__%x1f%H%x1f%ad%x1f%an%x1f%s', '--date=short', '--']);
   // key -> finding; git log is newest-first, so re-sightings move the finding back
   // to an older commit until it rests on the one that introduced it
   const byKey = new Map();
@@ -197,9 +197,9 @@ export async function scanHistory(dir, options = {}) {
     },
   });
   for await (const raw of log) {
-    if (raw.startsWith('__COMMIT__ ')) {
-      const [, sha, date, ...author] = raw.split(' ');
-      commit = { sha, date, author: author.join(' ') };
+    if (raw.startsWith('__COMMIT__\x1f')) {
+      const [, sha, date, author, subject] = raw.split('\x1f');
+      commit = { sha, date, author, subject };
       diff.reset();
       if (options.stats) options.stats.commits = (options.stats.commits ?? 0) + 1;
     } else {
