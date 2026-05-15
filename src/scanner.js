@@ -189,6 +189,7 @@ export async function scanHistory(dir, options = {}) {
   // to an older commit until it rests on the one that introduced it
   const byKey = new Map();
   let commit = null;
+  let commits = 0;
   const diff = createDiffParser({
     onFile(file) {
       if (ignored(file) || !checkFiles) return;
@@ -211,7 +212,9 @@ export async function scanHistory(dir, options = {}) {
       const [, sha, date, author, subject] = raw.split('\x1f');
       commit = { sha, date, author, subject };
       diff.reset();
+      commits++;
       if (options.stats) options.stats.commits = (options.stats.commits ?? 0) + 1;
+      options.onProgress?.(commits);
     } else {
       diff.push(raw);
     }

@@ -46,6 +46,23 @@ Exit code: 0 = clean, 1 = findings, 2 = usage error.
 
 export class UsageError extends Error {}
 
+/** "scanning history: 1200 commits" on a terminal, redrawn at most every 100ms. */
+async function withProgress(stderr, env, run) {
+  if (!stderr.isTTY || env.CI || env.TERM === 'dumb') return run(undefined);
+  let last = 0;
+  const onProgress = (n) => {
+    const now = Date.now();
+    if (now - last < 100) return;
+    last = now;
+    stderr.write(`\rscanning history: ${n} commits`);
+  };
+  try {
+    return await run(onProgress);
+  } finally {
+    if (last) stderr.write('\r\x1b[K');
+  }
+}
+
 /**
  * Run the CLI. Returns the exit code: 0 clean, 1 findings, 2 usage error.
  * io lets tests capture output without spawning a process.
@@ -134,7 +151,7 @@ export async function main(argv, io = {}) {
     findings = scanStaged(root, opts);
   } else if (cmd === 'history') {
     needGit();
-    findings = await scanHistory(root, opts);
+    findings = await withProgress(stderr, env, (onProgress) => scanHistory(root, { ...opts, onProgress }));
   } else if (cmd === 'pre-push') {
     needGit();
     let refs = '';

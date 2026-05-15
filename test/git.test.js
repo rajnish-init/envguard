@@ -324,3 +324,9 @@ test('history sees secrets added while resolving a merge conflict', async (t) =>
   const f = await scanHistory(dir);
   assert.deepEqual(f.map((x) => [x.rule, x.commit.sha]), [['github-token', merge]]);
 });
+
+test('scanHistory reports progress per commit', async () => {
+  const seen = [];
+  await scanHistory(dir, { onProgress: (n) => seen.push(n) });
+  assert.deepEqual(seen, [1]);
+});
