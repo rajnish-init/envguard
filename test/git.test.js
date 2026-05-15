@@ -293,3 +293,14 @@ test('history findings carry the commit subject', async () => {
   const r = spawnSync(process.execPath, [BIN, 'history'], { cwd: dir, encoding: 'utf8' });
   assert.match(r.stdout, /introduced in [0-9a-f]{10} "wire up the deploy bot" on \d{4}-\d\d-\d\d by Test/);
 });
+
+test('history marks whether each finding is still in HEAD', async () => {
+  writeFileSync(join(dir, 'a.txt'), `${FAKE.github}\n`);
+  writeFileSync(join(dir, 'b.txt'), `${FAKE.openai}\n`);
+  git('add', '.');
+  git('commit', '-q', '-m', 'add');
+  writeFileSync(join(dir, 'b.txt'), 'cleaned\n');
+  git('commit', '-q', '-am', 'clean');
+  const f = await scanHistory(dir);
+  assert.deepEqual(f.map((x) => [x.file, x.inHead]).sort(), [['a.txt', true], ['b.txt', false]]);
+});

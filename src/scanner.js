@@ -206,7 +206,30 @@ export async function scanHistory(dir, options = {}) {
       diff.push(raw);
     }
   }
-  return [...byKey.values()];
+  return markPresentAtHead(root, [...byKey.values()]);
+}
+
+/**
+ * Note on each history finding whether it is still in HEAD. Either way the
+ * secret needs rotating, but one still in HEAD also needs removing.
+ */
+function markPresentAtHead(root, findings) {
+  const cache = new Map();
+  const atHead = (file) => {
+    if (!cache.has(file)) {
+      try {
+        cache.set(file, git(root, ['show', `HEAD:${file}`], { stdio: ['ignore', 'pipe', 'ignore'] }));
+      } catch {
+        cache.set(file, null); // deleted, or no HEAD yet
+      }
+    }
+    return cache.get(file);
+  };
+  for (const f of findings) {
+    const text = atHead(f.file);
+    f.inHead = text !== null && (f.rule === 'risky-file' || text.includes(f.secret));
+  }
+  return findings;
 }
 
 function walk(dir, out = []) {
