@@ -304,3 +304,23 @@ test('history marks whether each finding is still in HEAD', async () => {
   const f = await scanHistory(dir);
   assert.deepEqual(f.map((x) => [x.file, x.inHead]).sort(), [['a.txt', true], ['b.txt', false]]);
 });
+
+test('history sees secrets added while resolving a merge conflict', async (t) => {
+  const { gitVersionAtLeast } = await import('../src/scanner.js');
+  if (!gitVersionAtLeast(2, 36)) return t.skip('needs git 2.36+');
+  writeFileSync(join(dir, 'cfg.txt'), 'token=none\n');
+  git('add', '.');
+  git('commit', '-q', '-m', 'base');
+  git('checkout', '-q', '-b', 'feature');
+  writeFileSync(join(dir, 'cfg.txt'), 'token=feature\n');
+  git('commit', '-q', '-am', 'feature');
+  git('checkout', '-q', 'main');
+  writeFileSync(join(dir, 'cfg.txt'), 'token=main\n');
+  git('commit', '-q', '-am', 'main');
+  spawnSync('git', ['merge', 'feature'], { cwd: dir });
+  writeFileSync(join(dir, 'cfg.txt'), `token=${FAKE.github}\n`);
+  git('commit', '-q', '-am', 'merge feature');
+  const merge = git('rev-parse', 'HEAD').trim();
+  const f = await scanHistory(dir);
+  assert.deepEqual(f.map((x) => [x.rule, x.commit.sha]), [['github-token', merge]]);
+});

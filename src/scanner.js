@@ -50,6 +50,12 @@ async function* gitLines(cwd, args) {
   if (code !== 0) throw new Error(`git ${args[0]} failed: ${stderr.trim()}`);
 }
 
+let gitVersion;
+export function gitVersionAtLeast(major, minor) {
+  gitVersion ??= (/(\d+)\.(\d+)/.exec(execFileSync('git', ['version'], { encoding: 'utf8' })) ?? [0, 0, 0]).slice(1).map(Number);
+  return gitVersion[0] > major || (gitVersion[0] === major && gitVersion[1] >= minor);
+}
+
 export function isGitRepo(cwd) {
   try {
     return git(cwd, ['rev-parse', '--is-inside-work-tree'], { stdio: ['ignore', 'pipe', 'ignore'] }).trim() === 'true';
@@ -174,7 +180,11 @@ export async function scanHistory(dir, options = {}) {
   }
   // options.revs is for internal callers (pre-push) that need e.g. [sha, '--not', '--remotes']
   const revs = options.revs ?? (range ? [range] : ['--all']);
-  const log = gitLines(root, ['log', ...revs, '-p', ...DIFF_FLAGS, '--format=__COMMIT__%x1f%H%x1f%ad%x1f%an%x1f%s', '--date=short', '--']);
+  // Merge commits show no diff by default, so a secret typed in while
+  // resolving a conflict would be invisible. remerge-diff (git 2.36+) shows
+  // exactly what the merge added beyond the automatic result.
+  const merges = gitVersionAtLeast(2, 36) ? ['--diff-merges=remerge'] : [];
+  const log = gitLines(root, ['log', ...revs, '-p', ...merges, ...DIFF_FLAGS, '--format=__COMMIT__%x1f%H%x1f%ad%x1f%an%x1f%s', '--date=short', '--']);
   // key -> finding; git log is newest-first, so re-sightings move the finding back
   // to an older commit until it rests on the one that introduced it
   const byKey = new Map();
