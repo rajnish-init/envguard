@@ -225,12 +225,16 @@ export function redact(secret) {
  */
 export function scanLine(line, { specificOnly = false, rules = RULES, allowlist = [] } = {}) {
   // "envguard:allow" silences the line; "envguard:allow=rule-a,rule-b" only those rules
-  const allow = /envguard:allow(?:=([\w,-]+))?/.exec(line);
-  if (allow && !allow[1]) return [];
-  const allowed = new Set(allow ? allow[1].split(',') : []);
+  // Hot path: most lines match nothing, so avoid per-line allocations.
+  let allowed = null;
+  if (line.includes('envguard:allow')) {
+    const allow = /envguard:allow(?:=([\w,-]+))?/.exec(line);
+    if (!allow[1]) return [];
+    allowed = new Set(allow[1].split(','));
+  }
   const hits = [];
   for (const rule of rules) {
-    if (allowed.has(rule.id)) continue;
+    if (allowed?.has(rule.id)) continue;
     if (specificOnly && rule.generic) continue;
     rule.regex.lastIndex = 0;
     let m;
@@ -247,6 +251,10 @@ export function scanLine(line, { specificOnly = false, rules = RULES, allowlist 
       hits.push({ rule: rule.id, description: rule.description, secret, column: m.index + 1, generic: !!rule.generic });
     }
   }
+  if (hits.length < 2) {
+    if (hits.length) delete hits[0].generic;
+    return hits;
+  }
   // A provider-specific rule beats a generic rule on the same value
   const specific = hits.filter((h) => !h.generic).map((h) => h.secret);
   return hits
@@ -257,12 +265,14 @@ export function scanLine(line, { specificOnly = false, rules = RULES, allowlist 
 export function scanText(text, file, options = {}) {
   const findings = [];
   const lines = text.split(/\r?\n/);
-  lines.forEach((line, i) => {
-    // Minified bundles and one-line JSON: provider keys are still worth finding,
-    // but generic key=value matching there is mostly noise.
-    const specificOnly = line.length > 5000;
-    for (const h of scanLine(line, { ...options, specificOnly })) findings.push({ file, line: i + 1, ...h });
-  });
+  const normal = { ...options, specificOnly: false };
+  // Minified bundles and one-line JSON: provider keys are still worth finding,
+  // but generic key=value matching there is mostly noise.
+  const long = { ...options, specificOnly: true };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    for (const h of scanLine(line, line.length > 5000 ? long : normal)) findings.push({ file, line: i + 1, ...h });
+  }
   return findings;
 }
 
