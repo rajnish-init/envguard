@@ -70,6 +70,7 @@
           "url-credentials",
           "bearer-token",
           "env-secret",
+          "config-secret",
           "generic-secret",
           "risky-file"
         ]

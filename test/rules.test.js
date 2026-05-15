@@ -147,3 +147,14 @@ test('generic rules ignore plain URLs', () => {
   assert.deepEqual(rulesFor("'client-secret': 'https://console.example.net/settings/credentials',"), []);
   assert.deepEqual(rulesFor('SECRETS_ENDPOINT=https://vault.internal.net:8200/v1/kv'), []);
 });
+
+test('config-secret finds unquoted secrets only in config files', () => {
+  const rules = (text, file) => scanText(text, file).map((f) => f.rule);
+  assert.deepEqual(rules('spring:\n  datasource:\n    password: h7#Kq9!mZ2xLp4Wv\n', 'application.yml'), ['config-secret']);
+  assert.deepEqual(rules('db.password=h7#Kq9!mZ2xLp4Wv\n', 'app.properties'), ['config-secret']);
+  assert.deepEqual(rules('  - API_KEY: Zr8pQ2mL9xVt4Kw7Yb3\n', 'docker-compose.yaml'), ['config-secret']);
+  assert.deepEqual(rules('password: ${DB_PASSWORD}\n', 'application.yml'), []);
+  assert.deepEqual(rules('password: !vault |\n', 'vars.yml'), []);
+  assert.deepEqual(rules('secretName: my-app-credentials\n', 'k8s.yaml'), []);
+  assert.deepEqual(rules('  password: process.env.DB_PASSWORD_X,\n', 'db.js'), []);
+});

@@ -1,7 +1,8 @@
 // Each rule: id, description, regex (global). Optional: group (capture group
 // holding the secret, default 1), check(match) => false to reject a match,
 // minEntropy, exclude (regex the secret must not match), generic (yields to
-// provider-specific rules on the same value).
+// provider-specific rules on the same value), files (regex the file path must
+// match for the rule to apply).
 export const RULES = [
   { id: 'aws-access-key', description: 'AWS access key ID', regex: /\b((?:AKIA|ASIA)[0-9A-Z]{16})\b/g },
   { id: 'github-token', description: 'GitHub token', regex: /\b((?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{36,})\b/g },
@@ -137,6 +138,19 @@ export const RULES = [
     generic: true,
   },
   {
+    id: 'config-secret',
+    description: 'Secret in config file',
+    // password: h7#Kq9!mZ2xLp4Wv (YAML)  /  db.password=h7#Kq9!mZ2xLp4Wv (.properties, .ini)
+    // Only in config files: in code, "password: someVariable" is an object literal.
+    files: /\.(ya?ml|properties|ini|conf|cfg|toml)$/i,
+    regex:
+      /^\s*(?:-\s+)?([\w.-]*(?:secret|passwd|password|api[_-]?key|access[_-]?token|auth[_-]?token|private[_-]?key|credentials?)[\w.-]*)\s*[:=]\s*([^\s"'#{}[\]&*!|>$%][^\s"']{11,})(?:\s+#.*)?\s*$/gi,
+    group: 2,
+    check: ([, key]) => !NOT_A_SECRET_KEY.test(key),
+    minEntropy: 3.2,
+    generic: true,
+  },
+  {
     id: 'generic-secret',
     description: 'Hardcoded secret assignment',
     // SECRET_KEY = "..." / password: '...' / "apiKey": "..."
@@ -225,7 +239,7 @@ export function redact(secret) {
  * options.allowlist: regexes; a secret matching any of them is not reported
  * options.specificOnly: skip generic rules
  */
-export function scanLine(line, { specificOnly = false, rules = RULES, allowlist = [] } = {}) {
+export function scanLine(line, { specificOnly = false, rules = RULES, allowlist = [], file = '' } = {}) {
   // "envguard:allow" silences the line; "envguard:allow=rule-a,rule-b" only those rules
   // Hot path: most lines match nothing, so avoid per-line allocations.
   let allowed = null;
@@ -238,6 +252,7 @@ export function scanLine(line, { specificOnly = false, rules = RULES, allowlist 
   for (const rule of rules) {
     if (allowed?.has(rule.id)) continue;
     if (specificOnly && rule.generic) continue;
+    if (rule.files && !rule.files.test(file)) continue;
     rule.regex.lastIndex = 0;
     let m;
     while ((m = rule.regex.exec(line))) {
@@ -267,10 +282,10 @@ export function scanLine(line, { specificOnly = false, rules = RULES, allowlist 
 export function scanText(text, file, options = {}) {
   const findings = [];
   const lines = text.split(/\r?\n/);
-  const normal = { ...options, specificOnly: false };
+  const normal = { ...options, file, specificOnly: false };
   // Minified bundles and one-line JSON: provider keys are still worth finding,
   // but generic key=value matching there is mostly noise.
-  const long = { ...options, specificOnly: true };
+  const long = { ...options, file, specificOnly: true };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     for (const h of scanLine(line, line.length > 5000 ? long : normal)) findings.push({ file, line: i + 1, ...h });
