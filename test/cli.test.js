@@ -1,6 +1,6 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -188,4 +188,9 @@ test('files over the size limit are reported as skipped, and the limit is adjust
   assert.match(r.stdout, /skipped 1 file over the size limit \(big\.txt\)/);
   assert.equal((await cli(['scan', dir, '--max-file-size', '2k'])).code, 1);
   await assert.rejects(cli(['scan', dir, '--max-file-size', 'lots']), /invalid --max-file-size/);
+});
+
+test('history of a repo with no commits says it scanned 0 commits', async () => {
+  execFileSync('git', ['init', '-q'], { cwd: dir });
+  assert.match((await cli(['history', dir])).stdout, /no secrets found in 0 commits/);
 });

@@ -194,6 +194,7 @@ export async function scanHistory(dir, options = {}) {
   const byKey = new Map();
   let commit = null;
   let commits = 0;
+  if (options.stats) options.stats.commits ??= 0;
   const diff = createDiffParser({
     onFile(file) {
       if (ignored(file) || !checkFiles) return;
