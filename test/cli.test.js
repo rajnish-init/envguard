@@ -212,3 +212,10 @@ test('--no-color and --color override the environment', async () => {
   assert.doesNotMatch((await cli(['scan', dir, '--no-color'], { FORCE_COLOR: '1' })).stdout, /\x1b\[/);
   assert.match((await cli(['scan', dir, '--color'], { NO_COLOR: '1' })).stdout, /\x1b\[32m/);
 });
+
+test('the baseline applies when scanning single files and stdin', async () => {
+  writeFileSync(join(dir, 'old.js'), `k = "${FAKE.github}"\n`);
+  await cli(['baseline', dir]);
+  assert.equal((await cli(['scan', join(dir, 'old.js')])).code, 0);
+  assert.equal(run(['scan', '-'], { input: `k = "${FAKE.github}"\n`, cwd: dir }).status, 0);
+});

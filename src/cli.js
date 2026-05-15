@@ -1,6 +1,6 @@
 import { parseArgs } from 'node:util';
-import { readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { readFileSync, writeFileSync, existsSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanWorkingTree, scanStaged, scanHistory, scanPush, isGitRepo, repoRoot } from './scanner.js';
 import { installHook, uninstallHook, ensureGitignore } from './hooks.js';
@@ -58,6 +58,17 @@ Exit codes: 0 no findings, 1 findings, 2 usage or runtime error.
 `;
 
 export class UsageError extends Error {}
+
+/**
+ * Where .envguard.json and the baseline live for a scan target: the repo root
+ * if the target is inside a repo, else the target directory (or the file's
+ * directory, or the current directory for stdin).
+ */
+function projectRoot(target) {
+  let dir = target === '-' || !existsSync(target) ? process.cwd() : target;
+  if (existsSync(dir) && statSync(dir).isFile()) dir = dirname(dir);
+  return isGitRepo(dir) ? repoRoot(dir) : dir;
+}
 
 /** "scanning history: 1200 commits" on a terminal, redrawn at most every 100ms. */
 async function withProgress(stderr, env, run) {
@@ -124,6 +135,7 @@ export async function main(argv, io = {}) {
 
   const [cmd, dirArg, ...morePaths] = positionals;
   const root = resolve(dirArg || '.');
+  const project = projectRoot(dirArg === '-' ? '-' : root);
   if (morePaths.length && cmd !== 'scan') throw new UsageError(`too many arguments for "${cmd}"`);
 
   if (values.version) {
@@ -141,8 +153,7 @@ export async function main(argv, io = {}) {
   };
 
   if (cmd === 'rules') {
-    const base = isGitRepo(root) ? root : process.cwd();
-    const config = loadConfig(base, values.config);
+    const config = loadConfig(project, values.config);
     const active = new Set(config.rules.map((r) => r.id));
     const all = [...RULES, ...config.rules.filter((r) => r.custom)];
     const list = all.map((r) => ({ id: r.id, description: r.description, enabled: active.has(r.id), custom: !!r.custom }));
@@ -171,7 +182,7 @@ export async function main(argv, io = {}) {
     // `pbpaste | envguard scan -`: check a snippet, log or LLM answer before sharing it
     let text = '';
     for await (const chunk of stdin) text += chunk;
-    const config = loadConfig(process.cwd(), values.config);
+    const config = loadConfig(project, values.config);
     findings = scanText(text, '<stdin>', { rules: config.rules, allowlist: config.allowlist });
     stats.files = 1;
   } else if (cmd === 'scan') {
@@ -190,10 +201,9 @@ export async function main(argv, io = {}) {
     for await (const chunk of stdin) refs += chunk;
     findings = await scanPush(root, refs, opts);
   } else if (cmd === 'baseline') {
-    const base = isGitRepo(root) ? repoRoot(root) : root;
     const all = scanWorkingTree(root, opts);
     if (isGitRepo(root)) all.push(...(await scanHistory(root, opts)));
-    const file = values.baseline ? resolve(values.baseline) : join(base, BASELINE_FILE);
+    const file = values.baseline ? resolve(values.baseline) : join(project, BASELINE_FILE);
     const n = writeBaseline(file, all);
     out(`wrote ${n} finding${n === 1 ? '' : 's'} to ${file}\n`);
     out('Commit it so teammates and CI share it. Baselined secrets are still exposed: rotate them.\n');
@@ -232,7 +242,7 @@ export async function main(argv, io = {}) {
 
   findings = findings.map((f) => ({ ...f, fingerprint: fingerprint(f) }));
   if (!values['no-baseline']) {
-    const known = loadBaseline(isGitRepo(root) ? repoRoot(root) : root, values.baseline);
+    const known = loadBaseline(project, values.baseline);
     findings = findings.filter((f) => !known.has(f.fingerprint));
   }
 
