@@ -219,3 +219,9 @@ test('the baseline applies when scanning single files and stdin', async () => {
   assert.equal((await cli(['scan', join(dir, 'old.js')])).code, 0);
   assert.equal(run(['scan', '-'], { input: `k = "${FAKE.github}"\n`, cwd: dir }).status, 0);
 });
+
+test('lockfiles are scanned as text', async () => {
+  writeFileSync(join(dir, 'yarn.lock'), `pkg@1.0.0:\n  resolved "https://ci:Tq9vLm2Xw8Zr@npm.corp.net/pkg/-/pkg-1.0.0.tgz"\n`);
+  const r = await cli(['scan', dir, '--json']);
+  assert.deepEqual(JSON.parse(r.stdout).map((f) => [f.file, f.rule]), [['yarn.lock', 'url-credentials']]);
+});

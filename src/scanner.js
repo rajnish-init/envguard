@@ -11,7 +11,9 @@ export { loadIgnore, globToRegex } from './ignore.js';
 
 export const DEFAULT_MAX_BYTES = 1_000_000;
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.next', 'vendor', '__pycache__', '.venv']);
-const BINARY_EXT = /\.(png|jpe?g|gif|webp|ico|pdf|zip|gz|tgz|woff2?|ttf|eot|mp[34]|mov|lock|wasm|so|dylib|exe)$/i;
+// Not .lock: yarn.lock, Cargo.lock, poetry.lock etc. are text, and private
+// registry URLs in them sometimes carry a token.
+const BINARY_EXT = /\.(png|jpe?g|gif|webp|ico|pdf|zip|gz|tgz|woff2?|ttf|eot|mp[34]|mov|wasm|so|dylib|exe)$/i;
 
 // Pin the diff format so user config (diff.noprefix, diff.mnemonicPrefix,
 // textconv drivers, color.ui=always) can't change what the parser sees.
