@@ -92,6 +92,13 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export function formatText(findings, { cmd, show = false, color = false, stats = {} } = {}) {
   const p = painter(color);
+  const skipped = stats.skipped?.length
+    ? p.dim(`envguard: skipped ${plural(stats.skipped.length, 'file')} over the size limit (${stats.skipped.slice(0, 3).join(', ')}${stats.skipped.length > 3 ? ', ...' : ''}); raise it with --max-file-size`) + '\n'
+    : '';
+  return formatFindings(findings, { cmd, show, p, stats }) + skipped;
+}
+
+function formatFindings(findings, { cmd, show, p, stats }) {
   if (!findings.length) {
     const what = stats.commits !== undefined ? plural(stats.commits, 'commit') : stats.files !== undefined ? plural(stats.files, cmd === 'staged' ? 'staged file' : 'file') : null;
     return p.green(`envguard: no secrets found${what ? ` in ${what}` : ''} (${cmd})`) + '\n';

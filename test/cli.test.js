@@ -180,3 +180,12 @@ test('--format github emits escaped annotations plus the summary', async () => {
   assert.match(r.stdout, /1 potential secret found/);
   assert.ok(!r.stdout.includes(FAKE.github));
 });
+
+test('files over the size limit are reported as skipped, and the limit is adjustable', async () => {
+  writeFileSync(join(dir, 'big.txt'), 'x\n'.repeat(600) + `k = "${FAKE.github}"\n`);
+  const r = await cli(['scan', dir, '--max-file-size', '1k']);
+  assert.equal(r.code, 0);
+  assert.match(r.stdout, /skipped 1 file over the size limit \(big\.txt\)/);
+  assert.equal((await cli(['scan', dir, '--max-file-size', '2k'])).code, 1);
+  await assert.rejects(cli(['scan', dir, '--max-file-size', 'lots']), /invalid --max-file-size/);
+});

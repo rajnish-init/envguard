@@ -30,6 +30,7 @@ Options:
   --json                    same as --format json
   -o, --output <file>       write the report to a file (text summary still printed)
   --exit-zero               exit 0 even when secrets are found (report-only CI)
+  --max-file-size <n>       scan: skip files larger than this (default 1m; e.g. 500k, 10m)
   --show                    print secrets unredacted (careful)
   -c, --config <file>       config file (default: .envguard.json in the repo root)
   --baseline <file>         baseline file (default: .envguard-baseline.json in the repo root)
@@ -82,6 +83,7 @@ export async function main(argv, io = {}) {
         format: { type: 'string', short: 'f' },
         output: { type: 'string', short: 'o' },
         'exit-zero': { type: 'boolean' },
+        'max-file-size': { type: 'string' },
         show: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
@@ -140,7 +142,13 @@ export async function main(argv, io = {}) {
   }
 
   const stats = {};
-  const opts = { configPath: values.config, stats, range: values.range };
+  let maxBytes;
+  if (values['max-file-size'] !== undefined) {
+    const m = /^(\d+(?:\.\d+)?)\s*(k|kb|m|mb)?$/i.exec(values['max-file-size']);
+    if (!m) throw new UsageError(`invalid --max-file-size "${values['max-file-size']}" (e.g. 500k, 5m)`);
+    maxBytes = Number(m[1]) * ({ k: 1e3, kb: 1e3, m: 1e6, mb: 1e6 }[m[2]?.toLowerCase()] ?? 1);
+  }
+  const opts = { configPath: values.config, stats, range: values.range, maxBytes };
   let findings;
   if (cmd === 'scan') {
     findings = [];

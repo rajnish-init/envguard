@@ -9,7 +9,7 @@ import { loadConfig } from './config.js';
 
 export { loadIgnore, globToRegex } from './ignore.js';
 
-const MAX_BYTES = 1_000_000;
+export const DEFAULT_MAX_BYTES = 1_000_000;
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', 'build', '.next', 'vendor', '__pycache__', '.venv']);
 const BINARY_EXT = /\.(png|jpe?g|gif|webp|ico|pdf|zip|gz|tgz|woff2?|ttf|eot|mp[34]|mov|lock|wasm|so|dylib|exe)$/i;
 
@@ -133,7 +133,11 @@ export function scanWorkingTree(target, options = {}) {
     if (!existsSync(abs)) continue;
     // lstat: git stores a symlink as its target path, so don't follow it out of the repo
     const st = lstatSync(abs);
-    if (!st.isFile() || st.size > MAX_BYTES) continue;
+    if (!st.isFile()) continue;
+    if (st.size > (options.maxBytes ?? DEFAULT_MAX_BYTES)) {
+      if (options.stats) (options.stats.skipped ??= []).push(f);
+      continue;
+    }
     findings.push(...scanContent(f, readFileSync(abs, 'utf8'), ctx));
     if (options.stats) options.stats.files = (options.stats.files ?? 0) + 1;
   }
