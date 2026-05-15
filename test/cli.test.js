@@ -207,3 +207,8 @@ test('--quiet prints nothing on success but still reports findings', async () =>
   writeFileSync(join(dir, 'a.js'), `k = "${FAKE.github}"\n`);
   assert.match((await cli(['scan', dir, '-q'])).stdout, /GitHub token/);
 });
+
+test('--no-color and --color override the environment', async () => {
+  assert.doesNotMatch((await cli(['scan', dir, '--no-color'], { FORCE_COLOR: '1' })).stdout, /\x1b\[/);
+  assert.match((await cli(['scan', dir, '--color'], { NO_COLOR: '1' })).stdout, /\x1b\[32m/);
+});

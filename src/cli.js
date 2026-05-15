@@ -40,6 +40,7 @@ Options:
   --append                  install: add envguard to an existing pre-commit hook
   --range <a..b>            history: only scan these commits (e.g. origin/main..HEAD)
   -q, --quiet               print nothing when there are no findings
+  --no-color, --color       turn ANSI color off or on (default: on for terminals, honors NO_COLOR)
   -v, --version             print the version
   -h, --help                show this help
 
@@ -88,6 +89,8 @@ export async function main(argv, io = {}) {
         'exit-zero': { type: 'boolean' },
         'max-file-size': { type: 'string' },
         quiet: { type: 'boolean', short: 'q' },
+        color: { type: 'boolean' },
+        'no-color': { type: 'boolean' },
         show: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
@@ -103,6 +106,8 @@ export async function main(argv, io = {}) {
     throw new UsageError(`${e.message}\nRun "envguard --help" for usage.`);
   }
 
+  // --color / --no-color override NO_COLOR, FORCE_COLOR and terminal detection
+  const colorEnv = values['no-color'] ? { ...env, NO_COLOR: '1' } : values.color ? { ...env, NO_COLOR: '', FORCE_COLOR: '1' } : env;
   const format = values.format ?? (values.json ? 'json' : 'text');
   if (!['text', 'json', 'sarif', 'github'].includes(format)) {
     throw new UsageError(`unknown format "${format}" (expected text, json, sarif or github)`);
@@ -236,9 +241,9 @@ export async function main(argv, io = {}) {
   } else if (values.output) {
     // Report goes to the file; the terminal still gets the readable summary.
     writeFileSync(resolve(values.output), render(format, false));
-    out(render('text', colorEnabled(env, stdout.isTTY)));
+    out(render('text', colorEnabled(colorEnv, stdout.isTTY)));
   } else {
-    out(render(format, colorEnabled(env, stdout.isTTY)));
+    out(render(format, colorEnabled(colorEnv, stdout.isTTY)));
   }
   return findings.length && !values['exit-zero'] ? 1 : 0;
 }
