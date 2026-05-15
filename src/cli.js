@@ -6,7 +6,7 @@ import { scanWorkingTree, scanStaged, scanHistory, scanPush, isGitRepo, repoRoot
 import { installHook, uninstallHook, ensureGitignore } from './hooks.js';
 import { colorEnabled, formatGithub, formatJson, formatSarif, formatText } from './format.js';
 import { loadConfig } from './config.js';
-import { RULES } from './rules.js';
+import { RULES, scanText } from './rules.js';
 import { fingerprint, loadBaseline, writeBaseline, BASELINE_FILE } from './baseline.js';
 
 const BIN = fileURLToPath(new URL('../bin/envguard.js', import.meta.url));
@@ -17,7 +17,8 @@ export const HELP = `envguard - keep API keys and .env files out of git
 
 Usage:
   envguard init             set up a repo: ignore .env files and install the pre-commit hook
-  envguard scan [path...]   scan files in the working tree (default: .); paths may be files
+  envguard scan [path...]   scan files in the working tree (default: .); paths may be files,
+                            or - to scan standard input
   envguard staged           scan staged changes (what the pre-commit hook runs)
   envguard history [dir]    scan every commit on every branch for leaked secrets
   envguard install [dir]    install the git pre-commit hook (--pre-push: also a pre-push hook)
@@ -151,7 +152,14 @@ export async function main(argv, io = {}) {
   }
   const opts = { configPath: values.config, stats, range: values.range, maxBytes };
   let findings;
-  if (cmd === 'scan') {
+  if (cmd === 'scan' && dirArg === '-') {
+    // `pbpaste | envguard scan -`: check a snippet, log or LLM answer before sharing it
+    let text = '';
+    for await (const chunk of stdin) text += chunk;
+    const config = loadConfig(process.cwd(), values.config);
+    findings = scanText(text, '<stdin>', { rules: config.rules, allowlist: config.allowlist });
+    stats.files = 1;
+  } else if (cmd === 'scan') {
     findings = [];
     for (const p of [root, ...morePaths.map((x) => resolve(x))]) findings.push(...scanWorkingTree(p, opts));
   }

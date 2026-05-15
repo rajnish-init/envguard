@@ -194,3 +194,10 @@ test('history of a repo with no commits says it scanned 0 commits', async () => 
   execFileSync('git', ['init', '-q'], { cwd: dir });
   assert.match((await cli(['history', dir])).stdout, /no secrets found in 0 commits/);
 });
+
+test('scan - reads standard input', () => {
+  const r = run(['scan', '-'], { input: `curl -H "x" https://api.github.com\ntoken=${FAKE.github}\n`, cwd: dir });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /<stdin>:2:7  GitHub token/);
+  assert.equal(run(['scan', '-'], { input: 'nothing here\n', cwd: dir }).status, 0);
+});
