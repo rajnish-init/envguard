@@ -5,10 +5,11 @@
   "type": "module",
   "bin": { "envguard": "bin/envguard.js" },
   "exports": { ".": "./src/index.js", "./package.json": "./package.json" },
-  "files": ["bin/", "src/", "README.md", "LICENSE"],
+  "files": ["bin/", "src/", "schema/", "README.md", "LICENSE"],
   "scripts": {
     "test": "node --test test/",
-    "bench": "node bench/scan.js"
+    "bench": "node bench/scan.js",
+    "gen:schema": "node scripts/gen-schema.js"
   },
   "engines": { "node": ">=20" },
   "repository": { "type": "git", "url": "git+https://github.com/rajnish-init/envguard.git" },
