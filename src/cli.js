@@ -15,38 +15,46 @@ export const VERSION = JSON.parse(readFileSync(new URL('../package.json', import
 
 export const HELP = `envguard - keep API keys and .env files out of git
 
-Usage:
-  envguard init             set up a repo: ignore .env files and install the pre-commit hook
-  envguard scan [path...]   scan files in the working tree (default: .); paths may be files,
-                            or - to scan standard input
-  envguard staged           scan staged changes (what the pre-commit hook runs)
-  envguard history [dir]    scan every commit on every branch for leaked secrets
-  envguard install [dir]    install the git pre-commit hook (--pre-push: also a pre-push hook)
-  envguard uninstall [dir]  remove envguard's hooks (other hook content is kept)
-  envguard pre-push         scan commits being pushed (what the pre-push hook runs)
-  envguard baseline [dir]   accept current findings (working tree + history) as known
-  envguard rules            list detection rules (ids work in config and envguard:allow=)
+Usage: envguard <command> [options]
+
+Setup:
+  envguard init               ignore .env files and install the pre-commit hook
+  envguard install [dir]      install the pre-commit hook (--pre-push: also pre-push;
+                              --append: add to an existing hook)
+  envguard uninstall [dir]    remove envguard's hooks (other hook content is kept)
+
+Scan:
+  envguard scan [path...]     files in the working tree (default .); - reads stdin
+  envguard history [dir]      every commit on every branch (--range a..b: just those)
+  envguard staged             staged changes (run by the pre-commit hook)
+  envguard pre-push           commits being pushed (run by the pre-push hook)
+
+Tune:
+  envguard rules              list rules; ids work in .envguard.json and envguard:allow=
+  envguard baseline [dir]     accept current findings so only new ones are reported
+
+Output:
+  -f, --format <fmt>          text (default), json, sarif, or github (Actions annotations)
+  --json                      same as --format json
+  -o, --output <file>         write the report to a file; print the text summary
+  -q, --quiet                 print nothing when there are no findings
+  --no-color, --color         force color off or on (default: terminals; honors NO_COLOR)
+  --show                      print secrets unredacted (careful)
+  --exit-zero                 exit 0 even when secrets are found (report-only CI)
 
 Options:
-  -f, --format <fmt>        text (default), json, sarif or github (Actions annotations)
-  --json                    same as --format json
-  -o, --output <file>       write the report to a file (text summary still printed)
-  --exit-zero               exit 0 even when secrets are found (report-only CI)
-  --max-file-size <n>       scan: skip files larger than this (default 1m; e.g. 500k, 10m)
-  --show                    print secrets unredacted (careful)
-  -c, --config <file>       config file (default: .envguard.json in the repo root)
-  --baseline <file>         baseline file (default: .envguard-baseline.json in the repo root)
-  --no-baseline             report everything, including baselined findings
-  --append                  install: add envguard to an existing pre-commit hook
-  --range <a..b>            history: only scan these commits (e.g. origin/main..HEAD)
-  -q, --quiet               print nothing when there are no findings
-  --no-color, --color       turn ANSI color off or on (default: on for terminals, honors NO_COLOR)
-  -v, --version             print the version
-  -h, --help                show this help
+  -c, --config <file>         config file (default: .envguard.json in the repo root)
+  --baseline <file>           baseline file (default: .envguard-baseline.json)
+  --no-baseline               report baselined findings too
+  --range <a..b>              history: only these commits, e.g. origin/main..HEAD
+  --max-file-size <n>         scan: skip larger files (default 1m; e.g. 500k, 10m)
+  -h, --help                  show this help
+  -v, --version               print the version
 
-Silence a line with a trailing "envguard:allow" comment, or list paths
-in .envguardignore (globs, one per line).
-Exit code: 0 = clean, 1 = findings, 2 = usage error.
+Ignore a false positive with an "envguard:allow" comment on the line
+("envguard:allow=rule-id" for one rule), or list paths in .envguardignore.
+
+Exit codes: 0 no findings, 1 findings, 2 usage or runtime error.
 `;
 
 export class UsageError extends Error {}
