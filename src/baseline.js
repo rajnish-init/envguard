@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { RULES } from './rules.js';
 
 export const BASELINE_FILE = '.envguard-baseline.json';
 
@@ -8,8 +9,12 @@ export const BASELINE_FILE = '.envguard-baseline.json';
  * Stable id for a finding. Hashes the secret instead of storing it, so the
  * baseline file is safe to commit. Risky files are identified by path.
  */
+const MARKER_RULES = new Set(RULES.filter((r) => r.marker).map((r) => r.id));
+
 export function fingerprint(f) {
-  const what = f.rule === 'risky-file' ? `file:${f.file}` : f.secret;
+  // Rules whose match is a fixed header (BEGIN PRIVATE KEY) are told apart by
+  // file, so baselining one key doesn't silently baseline every future key.
+  const what = f.rule === 'risky-file' || MARKER_RULES.has(f.rule) ? `file:${f.file}` : f.secret;
   return createHash('sha256').update(`${f.rule}\0${what}`).digest('hex').slice(0, 32);
 }
 
