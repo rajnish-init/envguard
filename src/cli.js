@@ -39,6 +39,7 @@ Options:
   --no-baseline             report everything, including baselined findings
   --append                  install: add envguard to an existing pre-commit hook
   --range <a..b>            history: only scan these commits (e.g. origin/main..HEAD)
+  -q, --quiet               print nothing when there are no findings
   -v, --version             print the version
   -h, --help                show this help
 
@@ -86,6 +87,7 @@ export async function main(argv, io = {}) {
         output: { type: 'string', short: 'o' },
         'exit-zero': { type: 'boolean' },
         'max-file-size': { type: 'string' },
+        quiet: { type: 'boolean', short: 'q' },
         show: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' },
         version: { type: 'boolean', short: 'v' },
@@ -229,7 +231,9 @@ export async function main(argv, io = {}) {
         : fmt === 'github'
           ? formatGithub(findings) + formatText(findings, { cmd, stats, show: false, color: false })
           : formatText(findings, { cmd, stats, show: values.show, color });
-  if (values.output) {
+  if (values.quiet && !findings.length && format === 'text') {
+    // silence is success (handy in hooks); findings and errors still print
+  } else if (values.output) {
     // Report goes to the file; the terminal still gets the readable summary.
     writeFileSync(resolve(values.output), render(format, false));
     out(render('text', colorEnabled(env, stdout.isTTY)));

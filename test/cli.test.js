@@ -201,3 +201,9 @@ test('scan - reads standard input', () => {
   assert.match(r.stdout, /<stdin>:2:7  GitHub token/);
   assert.equal(run(['scan', '-'], { input: 'nothing here\n', cwd: dir }).status, 0);
 });
+
+test('--quiet prints nothing on success but still reports findings', async () => {
+  assert.equal((await cli(['scan', dir, '-q'])).stdout, '');
+  writeFileSync(join(dir, 'a.js'), `k = "${FAKE.github}"\n`);
+  assert.match((await cli(['scan', dir, '-q'])).stdout, /GitHub token/);
+});
