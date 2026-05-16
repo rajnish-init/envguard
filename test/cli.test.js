@@ -230,3 +230,12 @@ test('--show is refused in CI unless the report goes to a file', async () => {
   await assert.rejects(cli(['scan', dir, '--show'], { CI: 'true' }), /refusing --show in CI/);
   assert.equal((await cli(['scan', dir, '--show', '--output', join(dir, 'r.json'), '--json'], { CI: 'true' })).code, 0);
 });
+
+test('with --output, --show only affects the file, never the printed summary', async () => {
+  const { readFileSync } = await import('node:fs');
+  writeFileSync(join(dir, 'a.js'), `k = "${FAKE.github}"\n`);
+  const file = join(dir, 'r.json');
+  const r = await cli(['scan', join(dir, 'a.js'), '--show', '--json', '--output', file]);
+  assert.ok(!r.stdout.includes(FAKE.github));
+  assert.ok(readFileSync(file, 'utf8').includes(FAKE.github));
+});

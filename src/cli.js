@@ -250,20 +250,21 @@ export async function main(argv, io = {}) {
     findings = findings.filter((f) => !known.has(f.fingerprint));
   }
 
-  const render = (fmt, color) =>
+  const render = (fmt, color, show = values.show) =>
     fmt === 'sarif'
       ? formatSarif(findings, { version: VERSION, rules: RULES })
       : fmt === 'json'
-        ? formatJson(findings, { show: values.show })
+        ? formatJson(findings, { show })
         : fmt === 'github'
           ? formatGithub(findings) + formatText(findings, { cmd, stats, show: false, color: false })
-          : formatText(findings, { cmd, stats, show: values.show, color });
+          : formatText(findings, { cmd, stats, show, color });
   if (values.quiet && !findings.length && format === 'text') {
     // silence is success (handy in hooks); findings and errors still print
   } else if (values.output) {
     // Report goes to the file; the terminal still gets the readable summary.
     writeFileSync(resolve(values.output), render(format, false));
-    out(render('text', colorEnabled(colorEnv, stdout.isTTY)));
+    // --show applies to the file only: the summary may end up in a log
+    out(render('text', colorEnabled(colorEnv, stdout.isTTY), false));
   } else {
     out(render(format, colorEnabled(colorEnv, stdout.isTTY)));
   }
