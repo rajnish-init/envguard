@@ -343,3 +343,14 @@ test('init ignores .env files and installs the hook, idempotently', () => {
   const again = spawnSync(process.execPath, [BIN, 'init'], { cwd: dir, encoding: 'utf8' });
   assert.match(again.stdout, /already ignores/);
 });
+
+test('blocked commits explain how to unstage risky files and silence false positives', () => {
+  writeFileSync(join(dir, '.env'), 'X=1\n');
+  writeFileSync(join(dir, 'a.py'), `K = "${FAKE.github}"\n`);
+  git('add', '-f', '.env', 'a.py');
+  const r = spawnSync(process.execPath, [BIN, 'staged'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /git rm --cached \.env\n/);
+  assert.match(r.stdout, /echo '\.env' >> \.gitignore/);
+  assert.match(r.stdout, /envguard:allow=github-token/);
+});

@@ -123,8 +123,20 @@ function formatFindings(findings, { cmd, show, p, stats }) {
     out.push('');
   }
   if (cmd === 'staged') {
-    out.push('Commit blocked. Move the secret into an untracked .env file (and add .env to .gitignore),');
-    out.push('or mark a false positive with an "envguard:allow" comment. To skip once: git commit --no-verify');
+    const files = findings.filter((f) => f.rule === 'risky-file').map((f) => f.file);
+    const secrets = findings.filter((f) => f.rule !== 'risky-file');
+    out.push('Commit blocked.');
+    if (files.length) {
+      const quoted = files.map((f) => (/^[\w./-]+$/.test(f) ? f : `'${f.replace(/'/g, `'\\''`)}'`)).join(' ');
+      out.push(`  Unstage the file${files.length > 1 ? 's' : ''} and keep ${files.length > 1 ? 'them' : 'it'} out of git:`);
+      out.push(`    git rm --cached ${quoted}`);
+      out.push(`    echo ${files.length > 1 ? "'<name>'" : `'${files[0].split('/').pop()}'`} >> .gitignore`);
+    }
+    if (secrets.length) {
+      out.push('  Move the secret into an untracked .env file and read it from the environment.');
+      out.push(`  Not a secret? Add a comment on the line: envguard:allow=${secrets[0].rule}`);
+    }
+    out.push('  To skip once: git commit --no-verify');
   } else if (cmd === 'pre-push') {
     out.push('Push blocked: these commits contain secrets. Remove them from the commits (git commit --amend,');
     out.push('or git rebase -i for older ones) before pushing. To skip once: git push --no-verify');
