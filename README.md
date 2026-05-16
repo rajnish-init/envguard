@@ -31,7 +31,7 @@ are adding: a secret that is already committed won't block unrelated work.
 
 ## What it finds
 
-About 60 rules. Run `envguard rules` for the full list.
+58 rules, plus risky file names. Run `envguard rules` for the full list.
 
 | Kind | Examples |
 | --- | --- |
