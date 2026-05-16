@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { fingerprint } from '../src/baseline.js';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fingerprint, loadBaseline } from '../src/baseline.js';
 import { FAKE } from './fixtures.js';
 
 test('fingerprints depend on rule and secret, not location', () => {
@@ -15,4 +18,18 @@ test('private key findings are fingerprinted by file, since every header is iden
   const one = fingerprint({ rule: 'private-key', secret: header, file: 'deploy/key.txt' });
   assert.notEqual(one, fingerprint({ rule: 'private-key', secret: header, file: 'other/key.txt' }));
   assert.notEqual(fingerprint({ rule: 'risky-file', secret: '', file: '.env' }), fingerprint({ rule: 'risky-file', secret: '', file: 'a/.env' }));
+});
+
+test('broken baseline files are reported, not crashed on', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'envguard-bl-'));
+  try {
+    assert.equal(loadBaseline(dir).size, 0, 'no file means an empty baseline');
+    assert.throws(() => loadBaseline(dir, join(dir, 'nope.json')), /baseline file not found/);
+    for (const [body, msg] of [['{ nope', /\.envguard-baseline\.json: /], ['null', /expected a "findings" array/], ['{}', /expected a "findings" array/]]) {
+      writeFileSync(join(dir, '.envguard-baseline.json'), body);
+      assert.throws(() => loadBaseline(dir), msg, body);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

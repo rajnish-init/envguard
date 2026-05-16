@@ -30,7 +30,7 @@ export function loadBaseline(root, path) {
   } catch (err) {
     throw new Error(`${file}: ${err.message}`);
   }
-  if (!Array.isArray(data.findings)) throw new Error(`${file}: expected a "findings" array`);
+  if (!Array.isArray(data?.findings)) throw new Error(`${file}: expected a "findings" array`);
   return new Set(data.findings.map((f) => f.fingerprint));
 }
 

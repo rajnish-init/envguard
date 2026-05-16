@@ -239,3 +239,15 @@ test('with --output, --show only affects the file, never the printed summary', a
   assert.ok(!r.stdout.includes(FAKE.github));
   assert.ok(readFileSync(file, 'utf8').includes(FAKE.github));
 });
+
+test('history shows progress on a terminal and clears it afterwards', async () => {
+  execFileSync('git', ['init', '-q'], { cwd: dir });
+  execFileSync('git', ['-c', 'user.email=t@e', '-c', 'user.name=t', 'commit', '-q', '--allow-empty', '-m', 'x'], { cwd: dir });
+  let err = '';
+  const io = { stdout: { write() {}, isTTY: false }, stderr: { write: (s) => (err += s), isTTY: true }, env: {} };
+  await main(['history', dir], io);
+  assert.match(err, /^\rscanning history: 1 commits\r\x1b\[K$/);
+  err = '';
+  await main(['history', dir], { ...io, env: { CI: 'true' } });
+  assert.equal(err, '', 'never in CI');
+});
