@@ -111,7 +111,12 @@ function formatFindings(findings, { cmd, show, p, stats }) {
     out.push(`  ${p.yellow(loc)}  ${f.description}${p.dim(secret)}`);
     if (f.commit) {
       const subject = f.commit.subject ? ` "${f.commit.subject.length > 60 ? f.commit.subject.slice(0, 57) + '...' : f.commit.subject}"` : '';
-      const status = f.inHead === undefined ? '' : f.inHead ? '; still in HEAD' : '; removed since, still in history';
+      const elsewhere = f.inHeadFiles?.filter((x) => x !== f.file) ?? [];
+      const status =
+        f.inHead === undefined ? ''
+        : !f.inHead ? '; removed since, still in history'
+        : elsewhere.length ? `; still in HEAD in ${elsewhere.join(', ')}`
+        : '; still in HEAD';
       out.push(p.dim(`      introduced in ${f.commit.sha.slice(0, 10)}${subject} on ${f.commit.date} by ${f.commit.author}${status}`));
     }
   }

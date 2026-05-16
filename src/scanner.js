@@ -209,8 +209,13 @@ export async function scanHistory(dir, options = {}) {
       if (ignored(file)) return;
       for (const f of scanText(text, file, match)) {
         const key = `${f.rule}:${f.secret}`;
-        if (byKey.has(key)) Object.assign(byKey.get(key), { file, line, commit });
-        else byKey.set(key, { ...f, line, commit });
+        const seen = byKey.get(key);
+        if (seen) {
+          seen.files.add(file);
+          Object.assign(seen, { file, line, commit });
+        } else {
+          byKey.set(key, { ...f, line, commit, files: new Set([file]) });
+        }
       }
     },
   });
@@ -246,8 +251,18 @@ function markPresentAtHead(root, findings) {
     return cache.get(file);
   };
   for (const f of findings) {
-    const text = atHead(f.file);
-    f.inHead = text !== null && (f.rule === 'risky-file' || text.includes(f.secret));
+    // Every file the secret was ever added to, not just where it first appeared:
+    // a key copied into a second file is still in HEAD after the first is cleaned.
+    const files = f.files ? [...f.files] : [f.file];
+    const present = files.filter((file) => {
+      const text = atHead(file);
+      return text !== null && (f.rule === 'risky-file' || text.includes(f.secret));
+    });
+    f.inHead = present.length > 0;
+    if (f.files) {
+      f.files = files.sort();
+      f.inHeadFiles = present.sort();
+    }
   }
   return findings;
 }

@@ -354,3 +354,21 @@ test('blocked commits explain how to unstage risky files and silence false posit
   assert.match(r.stdout, /echo '\.env' >> \.gitignore/);
   assert.match(r.stdout, /envguard:allow=github-token/);
 });
+
+test('a secret copied into another file is still in HEAD after the first copy is removed', async () => {
+  writeFileSync(join(dir, 'a.txt'), `${FAKE.github}\n`);
+  git('add', '.');
+  git('commit', '-q', '-m', 'a');
+  writeFileSync(join(dir, 'b.txt'), `${FAKE.github}\n`);
+  git('add', '.');
+  git('commit', '-q', '-m', 'b');
+  git('rm', '-q', 'a.txt');
+  git('commit', '-q', '-m', 'clean a');
+  const [f] = await scanHistory(dir);
+  assert.equal(f.file, 'a.txt');
+  assert.deepEqual(f.files, ['a.txt', 'b.txt']);
+  assert.equal(f.inHead, true);
+  assert.deepEqual(f.inHeadFiles, ['b.txt']);
+  const r = spawnSync(process.execPath, [BIN, 'history'], { cwd: dir, encoding: 'utf8' });
+  assert.match(r.stdout, /still in HEAD in b\.txt/);
+});
