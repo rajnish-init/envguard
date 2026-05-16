@@ -1,13 +1,14 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { RULES } from './rules.js';
+import { parseIgnore } from './ignore.js';
 
 export const CONFIG_FILE = '.envguard.json';
 
 export class ConfigError extends Error {}
 
 const KEYS = new Set(['$schema', 'disable', 'rules', 'allow', 'ignore']);
-const RULE_KEYS = new Set(['id', 'description', 'regex', 'flags', 'group', 'minEntropy']);
+const RULE_KEYS = new Set(['id', 'description', 'regex', 'flags', 'group', 'minEntropy', 'paths']);
 
 /**
  * Load .envguard.json from the repo root (or an explicit path):
@@ -79,10 +80,20 @@ function compileRule(r, i) {
   const re = regex(r.regex, flags, `rule ${r.id}`);
   // Without a capture group the whole match is the secret
   const groups = new RegExp(`${r.regex}|`, flags.replace('g', '')).exec('').length - 1;
+  let files;
+  if (r.paths !== undefined) {
+    if (!Array.isArray(r.paths) || !r.paths.every((x) => typeof x === 'string')) {
+      throw new ConfigError(`rules[${i}] (${r.id}): "paths" must be an array of globs`);
+    }
+    // same glob syntax as .envguardignore; a match means the rule applies
+    const match = parseIgnore(r.paths.join('\n'));
+    files = { test: match };
+  }
   return {
     id: r.id,
     description: r.description ?? r.id,
     regex: re,
+    files,
     group: r.group ?? (groups > 0 ? 1 : 0),
     minEntropy: r.minEntropy,
     custom: true,

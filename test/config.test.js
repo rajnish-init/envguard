@@ -65,3 +65,11 @@ test('invalid config is rejected with a clear message', () => {
   assert.throws(() => loadConfig(dir), /\.envguard\.json: /);
   assert.throws(() => loadConfig(dir, join(dir, 'missing.json')), /config file not found/);
 });
+
+test('custom rules can be limited to paths', () => {
+  write('.envguard.json', JSON.stringify({ rules: [{ id: 'tf-pass', regex: 'admin_password = (\\S+)', paths: ['*.tf', 'infra/**'] }] }));
+  write('main.tf', 'admin_password = Zr8pQ2mL9x\n');
+  write('notes.md', 'admin_password = Zr8pQ2mL9x\n');
+  assert.deepEqual(scanWorkingTree(dir).map((f) => f.file), ['main.tf']);
+  assert.throws(() => parseConfig({ rules: [{ id: 'x', regex: 'a', paths: '*.tf' }] }), /"paths" must be an array/);
+});

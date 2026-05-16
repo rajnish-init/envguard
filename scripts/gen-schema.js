@@ -30,6 +30,7 @@ const schema = {
           flags: { type: 'string', pattern: '^[imsu]*$' },
           group: { type: 'integer', minimum: 0 },
           minEntropy: { type: 'number', minimum: 0, description: 'Skip matches less random than this (Shannon bits per character, e.g. 3.2).' },
+          paths: { type: 'array', items: { type: 'string' }, description: 'Only apply the rule to these paths (.envguardignore glob syntax).' },
         },
       },
     },
