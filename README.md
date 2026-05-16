@@ -40,7 +40,7 @@ About 60 rules. Run `envguard rules` for the full list.
 | AI | OpenAI, Anthropic, Hugging Face, Groq, Replicate, xAI, Perplexity |
 | Payments & messaging | Stripe (live and webhook secrets), Shopify, Square, Braintree, Slack, Discord, Telegram, SendGrid, Twilio, Mailgun, Mailchimp |
 | Keys | RSA/EC/OpenSSH/PGP/encrypted private keys, PuTTY, age |
-| Generic | `password = "h7#Kq9!mZ2…"`, `DB_PASSWORD=…` in `.env` files, `postgres://user:pass@host`, `Authorization: Bearer …`, signed JWTs |
+| Generic | `password = "h7#Kq9!mZ2…"`, `DB_PASSWORD=…` in `.env` files, `password: …` in YAML/`.properties`/`.ini`, `postgres://user:pass@host`, `Authorization: Bearer …`, signed JWTs |
 | Risky files | `.env`, `*.env`, `id_rsa`, `*.pem`, `*.p12`, `credentials.json`, `.netrc`, `.pgpass`, `.git-credentials`, `terraform.tfstate`, Firebase admin SDK keys, … |
 
 Generic rules are filtered to keep noise down: values must look random (entropy check), and
@@ -57,7 +57,8 @@ placeholders (`changeme`, `your-api-key`, `${VAR}`, `<token>`), documentation ke
 | `envguard history --range origin/main..HEAD` | Only the given commits. |
 | `envguard pre-push` | The commits a push would send. This is what the pre-push hook runs. |
 
-`history` tells you which commit introduced each secret and whether it's still there:
+`history` tells you which commit introduced each secret and whether it's still in HEAD
+(in any file it was copied to):
 
 ```
   .env:1:19  AWS access key ID  AKIA************PX
@@ -125,7 +126,8 @@ Optional `.envguard.json` in the repo root, or pass `--config <file>`:
   "$schema": "https://raw.githubusercontent.com/rajnish-init/envguard/main/schema/envguard.schema.json",
   "disable": ["jwt"],
   "rules": [
-    { "id": "acme-key", "description": "ACME internal API key", "regex": "acme_[a-z0-9]{32}" }
+    { "id": "acme-key", "description": "ACME internal API key", "regex": "acme_[a-z0-9]{32}" },
+    { "id": "tf-admin", "regex": "admin_password\\s*=\\s*\"([^\"]+)\"", "paths": ["*.tf"] }
   ],
   "allow": ["^AKIA0000"],
   "ignore": ["vendor/**"]
@@ -135,7 +137,7 @@ Optional `.envguard.json` in the repo root, or pass `--config <file>`:
 | Key | Meaning |
 | --- | --- |
 | `disable` | Built-in rule ids to turn off (`envguard rules` lists them; `risky-file` turns off filename checks). |
-| `rules` | Extra regex rules. The first capture group is the secret, or the whole match if there is none. Optional `flags`, `group` and `minEntropy`. |
+| `rules` | Extra regex rules. The first capture group is the secret, or the whole match if there is none. Optional `flags`, `group`, `minEntropy`, and `paths` (globs) to apply a rule only to some files. |
 | `allow` | Regexes for values that are never secrets, such as test keys or public IDs. |
 | `ignore` | More paths to skip, same syntax as `.envguardignore`. |
 
@@ -204,7 +206,7 @@ Secrets are redacted in every format unless you pass `--show`.
 import { scanText, scanHistory } from 'envguard';
 
 scanText(source, 'app.js');           // [{ file, line, column, rule, description, secret }]
-await scanHistory('/path/to/repo');   // same, plus { commit, inHead }
+await scanHistory('/path/to/repo');   // same, plus { commit, inHead, files, inHeadFiles }
 ```
 
 ## Development
