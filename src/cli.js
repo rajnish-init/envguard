@@ -133,6 +133,10 @@ export async function main(argv, io = {}) {
   }
   if (format === 'json') values.json = true;
 
+  if (values.show && env.CI && !values.output) {
+    throw new UsageError('refusing --show in CI: build logs are often public and kept for months. Use --output <file> if you really need raw values.');
+  }
+
   const [cmd, dirArg, ...morePaths] = positionals;
   const root = resolve(dirArg || '.');
   const project = projectRoot(dirArg === '-' ? '-' : root);

@@ -225,3 +225,8 @@ test('lockfiles are scanned as text', async () => {
   const r = await cli(['scan', dir, '--json']);
   assert.deepEqual(JSON.parse(r.stdout).map((f) => [f.file, f.rule]), [['yarn.lock', 'url-credentials']]);
 });
+
+test('--show is refused in CI unless the report goes to a file', async () => {
+  await assert.rejects(cli(['scan', dir, '--show'], { CI: 'true' }), /refusing --show in CI/);
+  assert.equal((await cli(['scan', dir, '--show', '--output', join(dir, 'r.json'), '--json'], { CI: 'true' })).code, 0);
+});
