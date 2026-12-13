@@ -1,0 +1,139 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/rajnish-init/envguard/main/schema/envguard.schema.json",
+  "title": "envguard configuration (.envguard.json)",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "disable": {
+      "description": "Built-in rules to turn off. See: envguard rules",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "aws-access-key",
+          "github-token",
+          "github-pat",
+          "anthropic-key",
+          "openai-key",
+          "stripe-live-key",
+          "slack-token",
+          "npm-token",
+          "npmrc-auth",
+          "google-api-key",
+          "private-key",
+          "putty-key",
+          "age-key",
+          "gitlab-token",
+          "slack-webhook",
+          "discord-webhook",
+          "huggingface-token",
+          "groq-key",
+          "replicate-token",
+          "xai-key",
+          "perplexity-key",
+          "sendgrid-key",
+          "twilio-key",
+          "mailgun-key",
+          "mailchimp-key",
+          "telegram-bot-token",
+          "stripe-webhook-secret",
+          "shopify-token",
+          "square-token",
+          "square-secret",
+          "braintree-token",
+          "digitalocean-token",
+          "azure-storage-key",
+          "google-oauth-secret",
+          "gcp-service-account",
+          "vault-token",
+          "terraform-cloud-token",
+          "alibaba-key",
+          "heroku-key",
+          "docker-hub-token",
+          "supabase-key",
+          "linear-key",
+          "notion-token",
+          "postman-key",
+          "atlassian-token",
+          "doppler-token",
+          "sentry-token",
+          "pypi-token",
+          "figma-token",
+          "databricks-token",
+          "grafana-token",
+          "newrelic-key",
+          "jwt",
+          "url-credentials",
+          "bearer-token",
+          "env-secret",
+          "config-secret",
+          "generic-secret",
+          "risky-file"
+        ]
+      }
+    },
+    "rules": {
+      "description": "Extra rules for credentials envguard does not know about.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "regex"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]*$"
+          },
+          "description": {
+            "type": "string"
+          },
+          "regex": {
+            "type": "string",
+            "description": "JavaScript regex. The first capture group (or the whole match) is the secret."
+          },
+          "flags": {
+            "type": "string",
+            "pattern": "^[imsu]*$"
+          },
+          "group": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minEntropy": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Skip matches less random than this (Shannon bits per character, e.g. 3.2)."
+          },
+          "paths": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Only apply the rule to these paths (.envguardignore glob syntax)."
+          }
+        }
+      }
+    },
+    "allow": {
+      "description": "Regexes for values that are never secrets (test keys, public IDs).",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "ignore": {
+      "description": "Paths to skip, same syntax as .envguardignore.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  }
+}

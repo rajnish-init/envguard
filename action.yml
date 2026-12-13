@@ -1,0 +1,56 @@
+name: envguard
+description: Find API keys, passwords and .env files in pushed commits and pull requests
+branding:
+  icon: shield
+  color: red
+
+inputs:
+  scan:
+    description: >-
+      What to scan: "changes" (the commits in this push or pull request),
+      "history" (every commit on every branch) or "tree" (the checked-out files).
+    default: changes
+  sarif:
+    description: Also write a SARIF report to this path (upload it with github/codeql-action/upload-sarif).
+    default: ''
+  args:
+    description: Extra envguard arguments, e.g. "--exit-zero" or "--config ci/envguard.json".
+    default: ''
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        SCAN: ${{ inputs.scan }}
+        SARIF: ${{ inputs.sarif }}
+        ARGS: ${{ inputs.args }}
+        PR_BASE: ${{ github.event.pull_request.base.sha }}
+        PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        BEFORE: ${{ github.event.before }}
+        AFTER: ${{ github.sha }}
+      run: |
+        set -euo pipefail
+        cmd=(node "$GITHUB_ACTION_PATH/bin/envguard.js")
+        case "$SCAN" in
+          tree) cmd+=(scan) ;;
+          history) cmd+=(history) ;;
+          changes)
+            if [ -n "$PR_BASE" ]; then
+              cmd+=(history --range "$PR_BASE..$PR_HEAD")
+            elif [ -n "$BEFORE" ] && [[ ! "$BEFORE" =~ ^0+$ ]]; then
+              cmd+=(history --range "$BEFORE..$AFTER")
+            else
+              cmd+=(history) # new branch or manual run: nothing to diff against
+            fi ;;
+          *) echo "::error::envguard: unknown scan \"$SCAN\" (expected changes, history or tree)"; exit 2 ;;
+        esac
+        if [ "$SCAN" != tree ] && [ "$(git rev-parse --is-shallow-repository)" = true ]; then
+          echo "::warning::envguard: shallow clone; use actions/checkout with fetch-depth: 0 so every commit can be scanned"
+        fi
+        read -r -a extra <<< "$ARGS"
+        if [ -n "$SARIF" ]; then
+          # SARIF to the file; annotations and the summary go to the log below
+          "${cmd[@]}" ${extra[@]+"${extra[@]}"} --format sarif --output "$SARIF" --exit-zero >/dev/null
+        fi
+        "${cmd[@]}" ${extra[@]+"${extra[@]}"} --format github
